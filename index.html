@@ -446,8 +446,12 @@ body.warm .stage::after{opacity:.1}
    背包与食谱（v2.9）：
      · 背包 6 格，存放做好的食物；烤肉需要 食材1 + 燃料1 + 炉子
      · 食谱表 RECIPES 驱动，demo 只开放烤肉，后续加菜只改表
-     · 体温/饱食按小时流失；室内有火流失慢、户外流失快
      · 睡觉推进到次日，寒冷加剧
+   属性流逝（v2.12）：
+     · 心情：自然流逝，没有动作能让它停住；炉火放缓下坠，严寒与饥饿加速
+     · 体感温度：身边有热源就逐步回升（最高满值），没有热源就自然流失
+     · 饱腹：随时间流逝逐渐下降；赶路 −1.8/h、制作东西 −1.6/h、静待 −1.0/h
+     · 室外温度：每天再降 1°C
    ============================================================ */
 
 /* ---------- 音效 ---------- */
@@ -507,7 +511,7 @@ function clamp(v,a,b){return Math.max(a,Math.min(b,v))}
 function clockStr(h){var hh=Math.floor(h),mm=Math.round((h-hh)*60);if(mm===60){hh++;mm=0}return String(hh).padStart(2,'0')+':'+String(mm).padStart(2,'0')}
 
 /* ---------- 温度 / 仪表快照（供动画插值） ---------- */
-function outdoorTemp(){return -38-(S.day-1)*5}                 // 室外逐日更冷
+function outdoorTemp(){return -38-(S.day-1)*1}                 // 室外逐日更冷：每天再降 1°C
 function ambientTemp(){
   if(S.flow)return outdoorTemp();                               // 户外 = 室外
   if(S.fireLit)return S.fac.stove>0?14:7;                       // 室内有火
@@ -517,6 +521,24 @@ function absHour(s){return (s.day-1)*24+s.hour}                 // 连续小时�
 function fmtH(v){return (Math.round(v*10)/10).toString()}                 // 小时数：最多保留一位小数
 function easeIO(t){return t<.5?2*t*t:1-Math.pow(-2*t+2,2)/2}
 var Display=null;                                               // 动画期间覆盖显示的快照
+
+/* ---------- 环境参数表：不同处境下，三项属性各自流逝多快 ----------
+   env      处境          体感流失   饱腹流失   心情流逝
+   outdoor  户外赶路      −3.5/h      −1.8/h      −0.70/h
+   craft    制作东西      −1.8/h      −1.6/h      −0.45/h
+   sleep    睡觉          −2.0/h      −0.8/h      −0.15/h
+   cold     室内没生火    −2.0/h      −1.0/h      −0.35/h
+   warm     室内          −1.5/h      −1.0/h      −0.35/h
+   身边有热源（火还烧着）时，体感不再流失，改为缓慢回升，最高升到满值。 */
+var ENV={
+  outdoor:{t:-3.5,s:1.8,m:-.70,name:'户外赶路'},
+  craft :{t:-1.8,s:1.6,m:-.45,name:'制作东西'},
+  sleep :{t:-2.0,s:.8, m:-.15,name:'睡觉'},
+  cold  :{t:-2.0,s:1.0,m:-.35,name:'室内没生火'},
+  warm  :{t:-1.5,s:1.0,m:-.35,name:'室内'}
+};
+function envCfg(env){return ENV[env]||ENV.warm}
+var HEAT_RATE=2.2;                                              // 挨着热源时，体感每小时回升多少
 
 /* ========== 属性分档：内部数值 → 定性描述（玩家看不到数字） ==========
    设计原则：角色属性只给"体感词 + 颜色 + 后果"，数值仅存在于内部逻辑。
@@ -713,15 +735,20 @@ function gainLeather(n,src){for(var i=0;i<n;i++){if(bagCount()>=bagCap()){toast(
 
 /* ============ 核心：动作驱动时间 ============ */
 function advance(hours,env,label){
-  var fromAbs=absHour(S);
+  var fromAbs=absHour(S),startHour=S.hour;
+  var cfg=envCfg(env);
   S.hour+=hours;
-  // 体感温度流失：暖 -0.5 / 室内冷 -2.2 / 户外 -3.5 / 睡眠 -2.5（夜里更冷）
-  var tRate=env==='warm'?-.5:env==='cold'?-2.2:env==='outdoor'?-3.5:env==='sleep'?-2.5:-1.2;
-  // 饱腹流失：户外 -1.5 / 睡眠 -1.0 / 其余 -1.1（比原来更快，让饥饿有实感）
-  var sRate=env==='outdoor'?1.5:env==='sleep'?1.0:1.1;
+  /* —— 热源：屋里火还烧着才算数；推门出去，什么都带不走 ——
+     睡觉时炉子撑不到天亮（午夜熄火），所以只算到半夜的那段暖意。 */
+  var hasHeat=!!(S.fireLit&&env!=='outdoor');
+  var heatH=hasHeat?hours:0;
+  if(hasHeat&&env==='sleep')heatH=Math.max(0,Math.min(hours,24-startHour));
+  var coldH=hours-heatH;
   var before=Math.round(S.T),prevT=S.T,prevS=S.S;
-  S.T=clamp(S.T+tRate*hours,0,100);
-  S.S=clamp(S.S-sRate*hours,0,100);
+  /* 体感温度：身边有热源就逐步回升（最高满值），没有热源就自然流逝、逐渐下降 */
+  S.T=clamp(S.T+HEAT_RATE*heatH+cfg.t*coldH,0,100);
+  /* 饱腹：随时间流逝逐渐下降，赶路与制作东西掉得更快 */
+  S.S=clamp(S.S-cfg.s*hours,0,100);
   // 冻饿侵蚀（时间流逝部分）：逐小时判定，危险度越高越容易发作、发作越疼
   var bleed=0,d0=dangerAt(prevT,prevS),d1=dangerAt(S.T,S.S);
   var whole=Math.floor(hours),frac=hours-whole;
@@ -736,10 +763,15 @@ function advance(hours,env,label){
     if(df>=0.05){S.act=(S.act||0)+1;if(roll('ero_hour_'+S.act)<Math.round(df*18))bleed+=1+Math.round(df*4)}
   }
   if(bleed>0){dH(-bleed);checkDead()}
-  // 心情：寒冷/挨饿掉心情，温暖/吃饱缓慢回升
-  var mDrift=env==='warm'?.6:S.T<45?-1.2:S.S<35?-1.0:-.15;
+  /* 心情：自然流逝——没有一件事能让它停住，只是快慢不同。
+     炉火能把下坠的势头压慢一点，严寒和饥饿会让它掉得更快。 */
+  var mDrift=cfg.m;
+  if(hasHeat)mDrift+=.25;
+  if(S.T<45)mDrift-=.70;
+  if(S.S<35)mDrift-=.60;
   dM(mDrift*hours);
-  S.timeLog.push({label:label||'行动',h:hours,env:env,dT:Math.round(S.T)-before});
+  S.timeLog.push({label:label||'行动',h:hours,env:env,dT:Math.round(S.T)-before,
+    dS:Math.round(prevS-S.S),dM:Math.round(cfg.m*hours)});
   while(S.hour>=24){S.hour-=24;S.day++;S.fireLit=false}
   // 药品疗程：按流逝时间逐次结算回血（抗生素每半时 10 点，草药每时辰 10 点）
   medTick(fromAbs,absHour(S));
@@ -958,6 +990,7 @@ function effCtx(){
     Sa:live?S.S:Display.S,M:live?S.M:Display.M,inj:live?S.flags.injured:Display.inj,
     out:Math.round(live?outdoorTemp():Display.out),amb:Math.round(live?ambientTemp():Display.amb),
     flow:live?S.flow:Display.flow,
+    fire:!!S.fireLit,
     d:live?dangerLevel():dangerAt(Display.T,Display.S)};
 }
 function tRow(k,v,cls){return'<div class="tt-r"><span class="k">'+k+'</span><span class="v'+(cls?' '+cls:'')+'">'+v+'</span></div>'}
@@ -1037,6 +1070,7 @@ function tipMood(c){
   rows+=tRow('状态',mb.name);
   rows+=tRow('说话',lowMood()?'说不出软话':'还能好好说话');
   rows+=tRow('影响',lowMood()?'交涉只剩最消极的选项，好感会掉':'愿意相信人');
+  rows+=tRow('流逝速度',(c.fire&&!c.flow)?'炉火边放缓 · 每小时 −0.1':'静待 −0.35 / 制作 −0.45 / 赶路 −0.70（每小时）');
   var note;
   if(mb.id==='broken')note='我听不见自己在说什么。只剩下最难听的话往外冒。';
   else if(mb.id==='low')note='喉咙像被冻住了。好话说不出口，只能挑最硬的那句说。';
@@ -1051,12 +1085,13 @@ function tipFeel(c){
   rows+=tRow('状态',fb.name);
   rows+=tRow('做事速度','× '+fb.timeMul+(fb.timeMul<1?'（更快）':(fb.timeMul>1?'（更慢）':'')));
   rows+=tRow('危险线',c.T<50?'已经越线 · 冷害开始计入':'安全 · 50 以下才计入');
-  rows+=tRow('流失速度','室内 −2.2 / 户外 −3.5 / 挨着炉火 −0.5（每小时）');
+  rows+=tRow('体感变化',(c.fire&&!c.flow)?('炉火边 · +'+HEAT_RATE+' / 小时（回升至满值）'):'室内 −1.5～−2.0 / 户外 −3.5（每小时）');
   var note;
   if(fb.id==='frozen')note='手指不听使唤了。再这样下去，做什么都只是耗时间。';
   else if(fb.id==='frigid')note='冷得发疼。动作开始变慢，变慢就更容易出事。';
   else if(fb.id==='cold')note='凉意往骨头里钻。还不够冷，但已经在往那个方向走了。';
   else if(fb.id==='normal')note='不算冷，也不暖。身体暂时不额外收我的血。';
+  else if(c.fire&&!c.flow)note='炉子还烧着。暖意一点点爬上来，撑到满值就停在那儿。';
   else note='暖意爬上指尖，手脚快了些。在这地方，这点暖是能救命的东西。';
   return tHead('体感温度',fb.name,fb.cls)+tBody(rows,note,fb.id==='frozen'||fb.id==='frigid');
 }
@@ -1067,6 +1102,7 @@ function tipSat(c){
   rows+=tRow('状态',sb.name);
   rows+=tRow('做事速度','× '+sb.timeMul+(sb.timeMul<1?'（更快）':(sb.timeMul>1?'（更慢）':'')));
   rows+=tRow('危险线',c.Sa<50?'已经越线 · 饿害开始计入':'安全 · 50 以下才计入');
+  rows+=tRow('饱腹流逝','赶路 −1.8 / 制作东西 −1.6 / 静待 −1.0（每小时）');
   rows+=tRow('背包食物','烤肉 ×'+bagCountOf('roast')+'　生食材 ×'+bagCountOf('raw'));
   rows+=tRow('食物效力','烤肉 +30　生食材 +6（还要倒贴体温和心情）');
   var note;
@@ -1080,8 +1116,8 @@ function tipSat(c){
 function tipAmb(c){
   var rows='',src,loss;
   if(c.flow){src='户外 · 没有任何遮挡';loss='−3.5 / 小时';}
-  else if(S.fireLit){src='炉火烧着';loss='−0.5 / 小时';}
-  else{src='避难所里 · 没生火';loss='−2.2 / 小时';}
+  else if(c.fire){src='炉火烧着';loss='+'+HEAT_RATE+' / 小时（回升）';}
+  else{src='避难所里 · 没生火';loss='−1.5～−2.0 / 小时';}
   rows+=tRow('当前室温',c.amb+'°C','frost');
   rows+=tRow('热源',src);
   rows+=tRow('体感流失',loss);
@@ -1096,7 +1132,7 @@ function tipAmb(c){
 function tipOut(c){
   var rows='';
   rows+=tRow('当前室外',c.out+'°C','cold');
-  rows+=tRow('逐日变化','每天再降 5°C');
+  rows+=tRow('逐日变化','每天再降 1°C');
   rows+=tRow('体感流失','−3.5 / 小时（比屋里快得多）');
   rows+=tRow('当前状态',c.flow?'你正在外面':'你在避难所里');
   var note;
@@ -1247,9 +1283,9 @@ NODES.hub=function(){
     if(bagCount()+1>bagCap())lack.push('背包已满');
     os.push({n:i+1,verb:'做 · '+rc.name,
       text:lack.length?('缺 '+lack.join('、')+'，还做不成。'):rc.desc,
-      hint:'食材 −'+(need.raw||0)+' · 燃料 −'+(need.fuel||0)+' · 产出'+ITEMS[rc.out].name+'入背包',
+      hint:'食材 −'+(need.raw||0)+' · 燃料 −'+(need.fuel||0)+' · 产出'+ITEMS[rc.out].name+'入背包 · 干活饿得快',
       cost:lack.length?('缺 '+lack.join('、')):('耗时 '+rc.hours+' 小时'+costNote(rc.hours)),dis:lack.length>0,
-      fn:function(){withTimeFlow(rc.hours,warm?'warm':'cold','做 · '+rc.name,function(){
+      fn:function(){withTimeFlow(rc.hours,'craft','做 · '+rc.name,function(){
         if(need.raw)loseRaw(need.raw);
         if(need.fuel)chg('fuel',-need.fuel,'避难所 · '+rc.name);
         bagAdd(rc.out,1,'避难所 · '+rc.name);dM(3);S.flags.warmer=true;
@@ -1366,9 +1402,9 @@ NODES.build=function(){
   var os=Object.keys(FAC).map(function(k,i){var f=FAC[k],built=S.fac[k]>0;
     var can=S.res.part>=f.need.part&&S.res.tool>=f.need.tool;
     return{n:i+1,verb:built?'已建':'建造',text:f.name+'：'+(built?f.on:f.off),
-      hint:built?'已完成 · 不花时间':(tooWeak()?'鸠形鹄面 · 重活做不动':'零件 '+f.need.part+' · 工具 '+f.need.tool),
+      hint:built?'已完成 · 不花时间':(tooWeak()?'鸠形鹄面 · 重活做不动':'零件 '+f.need.part+' · 工具 '+f.need.tool+' · 干活饿得快'),
       cost:built?'':'耗时 2 小时'+costNote(2),dis:built||!can||tooWeak(),
-      fn:function(){withTimeFlow(2,warm?'warm':'cold','建造 · '+f.name,function(){
+      fn:function(){withTimeFlow(2,'craft','建造 · '+f.name,function(){
         chg('part',-f.need.part,'建造 · '+f.name);chg('tool',-f.need.tool,'建造 · '+f.name);S.fac[k]=1;
       },function(){sfx('ui-click',{v:.5});toast(f.name+'修好了。时钟走了 2 小时。');go('build')})}}});
   os.push({n:9,verb:'返回',text:'我回到屋子里。',hint:'避难所',cost:'0 小时',fn:function(){go('hub')}});
