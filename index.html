@@ -53,6 +53,13 @@ body.warm{background:radial-gradient(ellipse 80% 50% at 50% 100%,var(--warm-glow
 .hf-item .val.warn{color:var(--frost)}.hf-item .val.crit{color:#8fb4cd}
 .hf-item .val.frz{color:#6f9cbd}.hf-item .val.ice{color:#a9c6da}
 .hf-item .val.warm{color:var(--ember)}.hf-item .val.cold{color:var(--frost)}
+.hf-item .mini{height:3px;margin-top:5px;background:var(--line2);position:relative;overflow:hidden;
+  border:1px solid rgba(255,255,255,.04)}
+.hf-item .mini i{position:absolute;inset:0 auto 0 0;display:block;background:var(--ink4);
+  transition:width var(--t) var(--ease)}
+.hf-item .mini i.warn{background:var(--frost)}.hf-item .mini i.crit{background:#8fb4cd}
+.hf-item .mini i.frz{background:#6f9cbd}.hf-item .mini i.ice{background:#a9c6da}
+.hf-item .mini i.warm{background:var(--ember)}
 .hf-audio{flex:none;pointer-events:auto;width:30px;height:28px;margin-left:6px;padding:0;
   background:rgba(255,255,255,.02);border:1px solid var(--line2);color:var(--frost);
   font-family:var(--mono);font-size:14px;line-height:1;cursor:pointer;transition:all .25s var(--ease)}
@@ -60,6 +67,45 @@ body.warm{background:radial-gradient(ellipse 80% 50% at 50% 100%,var(--warm-glow
 .hf-audio.muted{color:var(--ink4);border-color:var(--line2)}
 .hf-note{display:none}
 body{padding-top:48px}
+
+/* ============ 属性悬浮详情（Hover 详情窗） ============ */
+.hudtip{position:fixed;z-index:96;width:min(340px,88vw);
+  background:linear-gradient(158deg,rgba(22,30,36,.985),rgba(9,14,18,.995));
+  border:1px solid var(--line);border-top-color:rgba(195,215,228,.3);
+  box-shadow:0 20px 52px rgba(0,0,0,.78),inset 0 1px rgba(255,255,255,.05);
+  opacity:0;visibility:hidden;transform:translateY(-8px);
+  transition:opacity .24s var(--ease),transform .24s var(--ease);
+  pointer-events:none;overflow:hidden}
+.hudtip.show{opacity:1;visibility:visible;transform:translateY(0)}
+.hudtip .tt-h{display:flex;align-items:baseline;justify-content:space-between;gap:12px;
+  padding:9px 13px;border-bottom:1px solid var(--line2);background:rgba(195,215,228,.05)}
+.hudtip .tt-t{font-family:var(--serif);font-size:14px;letter-spacing:.16em;color:var(--ink)}
+.hudtip .tt-s{font-family:var(--mono);font-size:10px;letter-spacing:.1em;color:var(--ink3)}
+.hudtip .tt-s.frost{color:var(--frost)}.hudtip .tt-s.ice{color:#a9c6da}
+.hudtip .tt-s.frz{color:#6f9cbd}.hudtip .tt-s.cold{color:var(--frost)}
+.hudtip .tt-s.warn{color:#e0b062}.hudtip .tt-s.crit{color:#8fb4cd}
+.hudtip .tt-s.ember{color:var(--ember)}.hudtip .tt-s.warm{color:var(--ember)}
+.hudtip .tt-s.dim{color:var(--ink4)}
+.hudtip .tt-b{padding:9px 13px 12px}
+.hudtip .tt-r{display:flex;align-items:baseline;justify-content:space-between;gap:14px;padding:3.5px 0}
+.hudtip .tt-r .k{font-family:var(--sans);font-size:11px;letter-spacing:.04em;color:var(--ink4);white-space:nowrap}
+.hudtip .tt-r .v{font-family:var(--mono);font-size:12px;color:var(--ink2);text-align:right;font-variant-numeric:tabular-nums}
+.hudtip .tt-r .v.frost{color:var(--frost)}.hudtip .tt-r .v.ember{color:var(--ember)}
+.hudtip .tt-r .v.warn{color:#e0b062}.hudtip .tt-r .v.bad{color:#8fb4cd}
+.hudtip .tt-r .v.ice{color:#a9c6da}.hudtip .tt-r .v.frz{color:#6f9cbd}
+.hudtip .tt-r .v.cold{color:var(--frost)}.hudtip .tt-r .v.crit{color:#8fb4cd}
+.hudtip .tt-r .v.warm{color:var(--ember)}
+.hudtip .tt-n{margin-top:9px;padding-top:9px;border-top:1px solid var(--line2);
+  font-family:var(--serif);font-size:12.5px;line-height:1.85;color:var(--ink3)}
+.hudtip .tt-n em{font-style:normal;color:var(--frost)}
+.hudtip .tt-n.bad{color:#a9c6da}
+.hf-tipable{cursor:help}
+.hf-item.hf-tipable:hover{background:rgba(195,215,228,.07);box-shadow:inset 0 0 0 1px rgba(195,215,228,.16)}
+.hf-state.hf-tipable:hover{background:rgba(195,215,228,.08)}
+.hf-state.ero.off{opacity:.42;animation:none;border-color:var(--ink4);color:var(--ink4)}
+.hf-state.heal.off{opacity:.42;border-color:var(--ink4);color:var(--ink4)}
+.hf-item.hf-tipable{pointer-events:auto}
+.hf-state.hf-tipable{pointer-events:auto}
 
 /* ============ 时间流逝：毛玻璃遮罩 + 进度条 ============ */
 .timeveil{position:fixed;inset:0;z-index:45;display:none;
@@ -349,6 +395,7 @@ body.warm .stage::after{opacity:.1}
 </head>
 <body>
 <div class="hud-fixed" id="hudFixed"></div>
+<div class="hudtip" id="hudTip"></div>
 <div class="timeveil" id="timeveil">
   <div class="progbox">
     <div class="pg-head"><span class="pg-name" id="pgName"></span><span class="pg-hours" id="pgHours"></span></div>
@@ -613,6 +660,8 @@ function startMed(id,healMul){
   if(!bagCountOf(id))return false;
   bagTakeOne(id);
   S.medDay=S.day;
+  S.medLog=S.medLog||[];
+  S.medLog.push({kind:id,day:S.day,at:absHour(S)});
   S.med={kind:id,remain:it.ticks,step:it.step,heal:it.heal*(healMul||1),nextAt:absHour(S)+it.step};
   return true;
 }
@@ -636,7 +685,7 @@ function newGame(){
   document.getElementById('timeveil').classList.remove('show');
   document.getElementById('hudFixed').classList.remove('flowing');
   S={saveSeed:Math.floor(Math.random()*1e9),prof:null,day:1,hour:8,flow:false,fireLit:false,
-    T:70,H:100,Hmax:100,S:60,M:55,res:{},bag:[],bagCap:BAG_CAP_MIN,med:null,medDay:0,looted:{},
+    T:70,H:100,Hmax:100,S:60,M:55,res:{},bag:[],bagCap:BAG_CAP_MIN,med:null,medDay:0,medLog:[],looted:{},
     rel:{zhou:0,man:0,chen:-10,lan:0},act:0,dead:false,deadCause:'',
     fac:{stove:0,fence:0,bench:0},visited:{mall:false,clinic:false,school:false,factory:false,hideout:false,car:false,wall:false,gate:false,zhou:false,lan:false},
     flags:{observed:false,asked:false,injured:false,loot:false,dogDead:false,beaten:false,chenDead:false,parleyOK:false,warmer:false},
@@ -874,26 +923,260 @@ function renderHUD(){
     '<span class="hf-state">静止 · 室内</span>';
   var sb=satietyBand(full),hb=healthBand(H,inj),fb=feelBand(T),mb=moodBand(M);
   var dl=live?dangerLevel():dangerAt(Display.T,Display.S),db=dangerBand(dl);
-  function it(lbl,band,pct){
-    return'<div class="hf-item"><span class="lbl">'+lbl+'</span><span class="val '+band.cls+'">'+band.name+'</span>'+
+  function it(lbl,band,pct,tip){
+    return'<div class="hf-item hf-tipable" data-tip="'+tip+'"><span class="lbl">'+lbl+'</span><span class="val '+band.cls+'">'+band.name+'</span>'+
       (pct!=null?'<div class="mini"><i class="'+band.cls+'" style="width:'+clamp(pct,0,100)+'%"></i></div>':'')+'</div>'}
   document.getElementById('hudFixed').innerHTML=
     '<div class="hf-left">'+
       '<div class="hf-day">DAY '+String(day).padStart(2,'0')+' · 室内 '+ambT+'°C</div>'+
       '<div class="hf-clock">'+hh+'</div>'+
     '</div>'+state+
-    (dl>=0.15?'<span class="hf-state ero '+db.cls+'">侵蚀 · '+db.name+'</span>':'')+
-    (S.med?'<span class="hf-state heal">药效 · '+ITEMS[S.med.kind].name+' ×'+S.med.remain+'</span>':'')+
+    '<span class="hf-state ero hf-tipable '+(dl>=0.15?db.cls:'off')+'" data-tip="ero">侵蚀 · '+(dl>=0.15?db.name:'安全')+'</span>'+
+    '<span class="hf-state heal hf-tipable '+(S.med?'':'off')+'" data-tip="med">药效 · '+(S.med?ITEMS[S.med.kind].name+' ×'+S.med.remain:'未服')+'</span>'+
     '<div class="hf-grid">'+
-      it('健康',hb,H/Hmax*100)+it('心情',mb,M)+
-      it('体感温度',fb,T)+it('饱腹',sb,full)+
-      it('环境温度',{name:ambT+'°C',cls:'',desc:''},null)+
-      it('室外温度',{name:outT+'°C',cls:'cold',desc:''},null)+
+      it('健康',hb,H/Hmax*100,'health')+it('心情',mb,M,'mood')+
+      it('体感温度',fb,T,'feel')+it('饱腹',sb,full,'satiety')+
+      it('环境温度',{name:ambT+'°C',cls:'',desc:''},null,'ambient')+
+      it('室外温度',{name:outT+'°C',cls:'cold',desc:''},null,'outdoor')+
     '</div><button class="hf-audio'+(AUDIO.isAmbOn()?'':' muted')+'" id="hfAudio" title="环境音开关">♪</button>';
   document.getElementById('brandSub').innerHTML='BELOW ZERO · DAY '+String(day).padStart(2,'0')+' · <b>'+hh+'</b>';
   syncAudioButtons();
   renderRes();
+  if(TIP.key)syncTip();
 }
+
+/* ============================================================
+   属性悬浮详情窗
+   —— 顶栏每一项属性都能悬停展开：当前数值、来源、影响、后果
+   ============================================================ */
+var TIP={key:null,el:null,touchT:0};
+/* 取当前显示中的有效数值（时间流逝动画期间用插值快照） */
+function effCtx(){
+  var live=!Display;
+  return{live:live,
+    T:live?S.T:Display.T,H:live?S.H:Display.H,Hmax:live?S.Hmax:Display.Hmax,
+    Sa:live?S.S:Display.S,M:live?S.M:Display.M,inj:live?S.flags.injured:Display.inj,
+    out:Math.round(live?outdoorTemp():Display.out),amb:Math.round(live?ambientTemp():Display.amb),
+    flow:live?S.flow:Display.flow,
+    d:live?dangerLevel():dangerAt(Display.T,Display.S)};
+}
+function tRow(k,v,cls){return'<div class="tt-r"><span class="k">'+k+'</span><span class="v'+(cls?' '+cls:'')+'">'+v+'</span></div>'}
+function tHead(t,s,cls){return'<div class="tt-h"><span class="tt-t">'+t+'</span><span class="tt-s'+(cls?' '+cls:'')+'">'+s+'</span></div>'}
+function tBody(rows,note,bad){return'<div class="tt-b">'+rows+(note?'<div class="tt-n'+(bad?' bad':'')+'">'+note+'</div>':'')+'</div>'}
+
+/* —— 健康 —— */
+function tipHealth(c){
+  var hb=healthBand(c.H,c.inj),rows='',note='';
+  rows+=tRow('当前血量',Math.round(c.H)+' / '+Math.round(c.Hmax),hb.cls==='crit'?'bad':(hb.cls==='warn'?'warn':''));
+  rows+=tRow('体力上限',Math.round(c.Hmax)+(c.inj?'　（受伤后被压低）':''));
+  if(S.med){
+    var it=ITEMS[S.med.kind];
+    rows+=tRow('是否服药','是 · '+it.name,'ember');
+    rows+=tRow('疗程剩余',S.med.remain+' 次 · 每次 +'+it.heal+' 点');
+    rows+=tRow('下次生效',fmtH(Math.max(0,S.med.nextAt-absHour(S)))+' 小时后');
+    rows+=tRow('疗程上限',it.ticks+' 次 · 共 '+it.heal*it.ticks+' 点','frost');
+  }else{
+    var last=S.medLog&&S.medLog.length?S.medLog[S.medLog.length-1]:null;
+    if(medDayUsed()&&last){
+      rows+=tRow('是否服药','今日已服 · '+ITEMS[last.kind].name,'warn');
+      rows+=tRow('疗程','已经走完');
+      rows+=tRow('今日额度','用尽了 · 明天才能再用药');
+    }else{
+      rows+=tRow('是否服药','否');
+      rows+=tRow('今日额度','可用 · 每天只允许起一次疗程');
+    }
+  }
+  rows+=tRow('背包存药','抗生素 ×'+bagCountOf('antibiotic')+'　草药 ×'+bagCountOf('herb'));
+  if(c.H<=0)note='血已经流干了。这一趟到此为止。';
+  else if(hb.id==='critical')note='手指开始发凉，眼前的字在晃。再往下掉，人就凉了。';
+  else if(hb.id==='injured')note='左边肋骨有一道裂口，咳嗽会牵到那里。睡着只能补回六成，得另想办法。';
+  else note='身上没有外伤，骨头发软，呼吸还算顺当。';
+  return tHead('健康',hb.name,hb.cls)+tBody(rows,note,hb.id==='critical');
+}
+/* —— 侵蚀 —— */
+function tipEro(c){
+  var db=dangerBand(c.d),rows='',cold=clamp((50-c.T)/50,0,1),hung=clamp((50-c.Sa)/50,0,1);
+  rows+=tRow('危险度',Math.round(c.d*100)+'% · '+db.name,db.cls);
+  rows+=tRow('主要来源',cold>=hung?'体感过低':'饥饿见底',cold>=hung?'ice':'warn');
+  rows+=tRow('每做一步',c.d<0.05?'身体扛得住':Math.round(c.d*45)+'% 发作 · 命中掉 '+(2+Math.round(c.d*8))+' 点');
+  rows+=tRow('每过一小时',c.d<0.05?'身体扛得住':Math.round(c.d*18)+'% 发作 · 命中掉 '+(1+Math.round(c.d*4))+' 点');
+  rows+=tRow('危险度算法','取体感与饱腹里更危险的那一项');
+  var note;
+  if(c.d<0.05)note='冷和饿暂时咬不动我。这只是因为还没到那个份上。';
+  else if(c.d>=0.7)note='寒气已经啃进骨头里。接下来每一步都可能咳出血来。';
+  else note='冷和饿在拧我的身体。扛过这一次，不代表下一次也扛得住。';
+  return tHead('侵蚀',db.name,db.cls)+tBody(rows,note,c.d>=0.7);
+}
+/* —— 药效 —— */
+function tipMed(c){
+  var rows='',note='';
+  if(S.med){
+    var it=ITEMS[S.med.kind];
+    rows+=tRow('当前疗程',it.name,'ember');
+    rows+=tRow('剩余次数',S.med.remain+' / '+it.ticks+' 次');
+    rows+=tRow('单次回血','+'+it.heal+' 点');
+    rows+=tRow('给药间隔','每 '+fmtH(S.med.step)+' 小时一次');
+    rows+=tRow('下次生效',fmtH(Math.max(0,S.med.nextAt-absHour(S)))+' 小时后');
+    rows+=tRow('还能拿回',S.med.remain*it.heal+' 点','frost');
+    note=it.desc;
+  }else{
+    var last=S.medLog&&S.medLog.length?S.medLog[S.medLog.length-1]:null;
+    rows+=tRow('当前疗程','未服药');
+    rows+=tRow('今日额度',medDayUsed()?'已用尽 · 明天才能再用药':'可用 · 每天一次','warn');
+    if(last)rows+=tRow('最近一次',ITEMS[last.kind].name+'（第 '+last.day+' 天）');
+    rows+=tRow('背包存药','抗生素 ×'+bagCountOf('antibiotic')+'　草药 ×'+bagCountOf('herb'));
+    rows+=tRow('药效上限','抗生素 50 点 · 草药 30 点','frost');
+    note='抗生素只能从活人手里换，草药只能到雪坡上挖。吃下去之后，疗程会跟着时间一格一格走完。';
+  }
+  return tHead('药效',S.med?ITEMS[S.med.kind].name:'未服药',S.med?'ember':'dim')+tBody(rows,note);
+}
+/* —— 心情 —— */
+function tipMood(c){
+  var mb=moodBand(c.M),rows='';
+  rows+=tRow('当前心情',Math.round(c.M)+' / 100',mb.cls);
+  rows+=tRow('状态',mb.name);
+  rows+=tRow('说话',lowMood()?'说不出软话':'还能好好说话');
+  rows+=tRow('影响',lowMood()?'交涉只剩最消极的选项，好感会掉':'愿意相信人');
+  var note;
+  if(mb.id==='broken')note='我听不见自己在说什么。只剩下最难听的话往外冒。';
+  else if(mb.id==='low')note='喉咙像被冻住了。好话说不出口，只能挑最硬的那句说。';
+  else if(mb.id==='calm')note='心里还稳。有些话我说得出口，有些说不出口。';
+  else note='还愿意相信人。这在末日里算是件要紧的事。';
+  return tHead('心情',mb.name,mb.cls)+tBody(rows,note,lowMood());
+}
+/* —— 体感温度 —— */
+function tipFeel(c){
+  var fb=feelBand(c.T),rows='';
+  rows+=tRow('体感刻度',Math.round(c.T)+' / 100',fb.cls);
+  rows+=tRow('状态',fb.name);
+  rows+=tRow('做事速度','× '+fb.timeMul+(fb.timeMul<1?'（更快）':(fb.timeMul>1?'（更慢）':'')));
+  rows+=tRow('危险线',c.T<50?'已经越线 · 冷害开始计入':'安全 · 50 以下才计入');
+  rows+=tRow('流失速度','室内 −2.2 / 户外 −3.5 / 挨着炉火 −0.5（每小时）');
+  var note;
+  if(fb.id==='frozen')note='手指不听使唤了。再这样下去，做什么都只是耗时间。';
+  else if(fb.id==='frigid')note='冷得发疼。动作开始变慢，变慢就更容易出事。';
+  else if(fb.id==='cold')note='凉意往骨头里钻。还不够冷，但已经在往那个方向走了。';
+  else if(fb.id==='normal')note='不算冷，也不暖。身体暂时不额外收我的血。';
+  else note='暖意爬上指尖，手脚快了些。在这地方，这点暖是能救命的东西。';
+  return tHead('体感温度',fb.name,fb.cls)+tBody(rows,note,fb.id==='frozen'||fb.id==='frigid');
+}
+/* —— 饱腹 —— */
+function tipSat(c){
+  var sb=satietyBand(c.Sa),rows='';
+  rows+=tRow('饱腹刻度',Math.round(c.Sa)+' / 100',sb.cls);
+  rows+=tRow('状态',sb.name);
+  rows+=tRow('做事速度','× '+sb.timeMul+(sb.timeMul<1?'（更快）':(sb.timeMul>1?'（更慢）':'')));
+  rows+=tRow('危险线',c.Sa<50?'已经越线 · 饿害开始计入':'安全 · 50 以下才计入');
+  rows+=tRow('背包食物','烤肉 ×'+bagCountOf('roast')+'　生食材 ×'+bagCountOf('raw'));
+  rows+=tRow('食物效力','烤肉 +30　生食材 +6（还要倒贴体温和心情）');
+  var note;
+  if(sb.id==='haggard')note='鸠形鹄面。远行和重活都做不了，还可能眼前一黑就倒下去。';
+  else if(sb.id==='hungry')note='饿。做事会分神，肚子叫得更凶。';
+  else if(sb.id==='half')note='将就。没有特别的事发生，也就没有特别的好运。';
+  else note='饱。手脚有劲，做事更快。';
+  return tHead('饱腹',sb.name,sb.cls)+tBody(rows,note,sb.id==='haggard');
+}
+/* —— 环境温度 —— */
+function tipAmb(c){
+  var rows='',src,loss;
+  if(c.flow){src='户外 · 没有任何遮挡';loss='−3.5 / 小时';}
+  else if(S.fireLit){src='炉火烧着';loss='−0.5 / 小时';}
+  else{src='避难所里 · 没生火';loss='−2.2 / 小时';}
+  rows+=tRow('当前室温',c.amb+'°C','frost');
+  rows+=tRow('热源',src);
+  rows+=tRow('体感流失',loss);
+  rows+=tRow('燃料存量','燃料 ×'+(S.res&&S.res.fuel?S.res.fuel:0));
+  var note;
+  if(c.flow)note='门一开，屋里的那点余温就散了。外面的冷是外面的冷。';
+  else if(S.fireLit)note='炉子活着。这点暖撑到天亮不成问题。';
+  else note='没有火，屋里只比外面高一点。生上火，才能把寒气挡在门里。';
+  return tHead('环境温度',c.amb+'°C','frost')+tBody(rows,note);
+}
+/* —— 室外温度 —— */
+function tipOut(c){
+  var rows='';
+  rows+=tRow('当前室外',c.out+'°C','cold');
+  rows+=tRow('逐日变化','每天再降 5°C');
+  rows+=tRow('体感流失','−3.5 / 小时（比屋里快得多）');
+  rows+=tRow('当前状态',c.flow?'你正在外面':'你在避难所里');
+  var note;
+  if(c.flow)note='风从领口灌进来。每一分钟都在往外抽。等得越久，回来时越狼狈。';
+  else note='这数字每天都在往下走。屋子是我唯一的墙。';
+  return tHead('室外温度',c.out+'°C','cold')+tBody(rows,note);
+}
+/* —— 汇总 —— */
+function tipContent(key){
+  var c=effCtx();
+  if(key==='health')return tipHealth(c);
+  if(key==='ero')return tipEro(c);
+  if(key==='med')return tipMed(c);
+  if(key==='mood')return tipMood(c);
+  if(key==='feel')return tipFeel(c);
+  if(key==='satiety')return tipSat(c);
+  if(key==='ambient')return tipAmb(c);
+  if(key==='outdoor')return tipOut(c);
+  return '';
+}
+function tipEl(){return document.getElementById('hudTip')}
+function placeTip(anchor){
+  var el=tipEl(),r=anchor.getBoundingClientRect(),w=el.offsetWidth||320,h=el.offsetHeight||160;
+  var left=r.left+r.width/2-w/2;
+  left=Math.max(8,Math.min(left,window.innerWidth-w-8));
+  var top=r.bottom+8;
+  if(top+h>window.innerHeight-8)top=Math.max(8,r.top-h-8);
+  el.style.left=left+'px';el.style.top=top+'px';
+}
+function renderTip(){
+  var el=tipEl(),html=tipContent(TIP.key);
+  if(!html){el.classList.remove('show');return}
+  el.innerHTML=html;el.classList.add('show');
+}
+/* HUD 重绘后重新定位并刷新内容（数值会随时间流逝动画一起变） */
+function syncTip(){
+  if(!TIP.key)return;
+  var anchor=TIP.el&&TIP.el.isConnected?TIP.el:document.querySelector('#hudFixed [data-tip="'+TIP.key+'"]');
+  if(!anchor){tipHide();return}
+  TIP.el=anchor;
+  var now=Date.now();
+  if(!TIP._t||now-TIP._t>120){TIP._t=now;renderTip()}   // 内容限流刷新，位置每帧跟
+  placeTip(anchor);
+}
+function tipShow(key,anchor){
+  TIP.key=key;TIP.el=anchor;TIP._t=0;renderTip();placeTip(anchor);
+}
+function tipHide(){
+  TIP.key=null;TIP.el=null;TIP._t=0;
+  var el=tipEl();if(el)el.classList.remove('show');
+}
+/* 用坐标命中检测当前悬停在哪个属性项：
+   HUD 每次渲染都会重建 DOM，靠事件冒泡容易丢状态，这里每次重新命中 */
+document.addEventListener('mousemove',function(e){
+  var el=tipEl();
+  /* 鼠标移到详情窗自身范围内时保持展开 */
+  if(TIP.key&&el&&el.classList.contains('show')){
+    var tr=el.getBoundingClientRect();
+    if(e.clientX>=tr.left&&e.clientX<=tr.right&&e.clientY>=tr.top&&e.clientY<=tr.bottom){
+      TIP.el=TIP.el&&TIP.el.isConnected?TIP.el:document.querySelector('#hudFixed [data-tip="'+TIP.key+'"]');
+      return;
+    }
+  }
+  var t=document.elementFromPoint(e.clientX,e.clientY);
+  var holder=t&&t.closest?t.closest('[data-tip]'):null;
+  if(!holder){if(TIP.key)tipHide();return}
+  var key=holder.getAttribute('data-tip');
+  if(key===TIP.key){TIP.el=holder;placeTip(holder);return}
+  tipShow(key,holder);
+});
+/* 鼠标离开窗口 → 收起 */
+document.addEventListener('mouseleave',function(){tipHide()});
+/* 触屏：点一下展开，停留几秒 */
+document.getElementById('hudFixed').addEventListener('touchstart',function(e){
+  var t=e.target&&e.target.closest?e.target.closest('[data-tip]'):null;
+  if(!t)return;
+  tipShow(t.getAttribute('data-tip'),t);
+  clearTimeout(TIP.touchT);TIP.touchT=setTimeout(tipHide,4200);
+},{passive:true});
+window.addEventListener('resize',function(){if(TIP.key&&TIP.el)placeTip(TIP.el)});
 function panel(html){document.getElementById('panel').innerHTML=html;renderHUD()}
 function opt(n,verb,text,fn,dis,hint,cost,cls){
   // 规则备注（hint）不再渲染：数值与机制藏在叙事与左上角仪表里，避免破坏沉浸
