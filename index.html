@@ -1,9 +1,9 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
+<script async src="https://cdn.jsdelivr.net/npm/@tencent-ai/workbuddy-analytics@latest/lib/analytics.global.js"></script>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<script async src="https://cdn.jsdelivr.net/npm/@tencent-ai/workbuddy-analytics@latest/lib/analytics.global.js"></script>
 <title>零度以下 · 第一日 Demo（立体场景版）</title>
 <style>
 :root{
@@ -41,6 +41,10 @@ body.warm{background:radial-gradient(ellipse 80% 50% at 50% 100%,var(--warm-glow
   padding:3px 8px;border:1px solid var(--frost);color:var(--frost);transition:all .3s var(--ease)}
 .hf-state.flow{border-color:var(--ember);color:var(--ember)}
 .hf-state.night{border-color:var(--ink4);color:var(--ink3)}
+.hf-state.ero{border-color:var(--frost);color:var(--frost);animation:eroPulse 2.4s var(--ease) infinite}
+.hf-state.ero.warn{border-color:#e0b062;color:#e0b062}
+.hf-state.ero.crit{border-color:#8fb4cd;color:#8fb4cd;animation-duration:1.3s}
+@keyframes eroPulse{0%,100%{opacity:.62}50%{opacity:1}}
 .hf-grid{display:flex;align-items:center;gap:0;flex:1;min-width:0}
 .hf-item{flex:1;min-width:0;text-align:center;padding:0 8px;border-left:1px solid var(--line2)}
 .hf-item .lbl{display:block;font-size:9px;letter-spacing:.06em;color:var(--ink4);line-height:1.2;white-space:nowrap}
@@ -48,6 +52,11 @@ body.warm{background:radial-gradient(ellipse 80% 50% at 50% 100%,var(--warm-glow
 .hf-item .val.warn{color:var(--frost)}.hf-item .val.crit{color:#8fb4cd}
 .hf-item .val.frz{color:#6f9cbd}.hf-item .val.ice{color:#a9c6da}
 .hf-item .val.warm{color:var(--ember)}.hf-item .val.cold{color:var(--frost)}
+.hf-audio{flex:none;pointer-events:auto;width:30px;height:28px;margin-left:6px;padding:0;
+  background:rgba(255,255,255,.02);border:1px solid var(--line2);color:var(--frost);
+  font-family:var(--mono);font-size:14px;line-height:1;cursor:pointer;transition:all .25s var(--ease)}
+.hf-audio:hover{border-color:var(--frost);color:var(--ink)}
+.hf-audio.muted{color:var(--ink4);border-color:var(--line2)}
 .hf-note{display:none}
 body{padding-top:48px}
 
@@ -149,6 +158,28 @@ body.warm .stage::after{opacity:.1}
   border:1px solid var(--line);background:rgba(14,20,24,.7);padding:5px 9px;box-shadow:0 3px 10px rgba(0,0,0,.25)}
 .res b{color:var(--ink);font-size:12px}.res.low{border-color:var(--frost);color:var(--frost)}
 .res.zero{opacity:.35;border-style:dashed}.res.ember{border-color:var(--ember-dim);color:var(--ember)}
+
+/* 背包条 */
+.bagbar{display:flex;flex-wrap:wrap;gap:6px;margin:9px 0 0;align-items:center}
+.baglab{font-family:var(--mono);font-size:9px;letter-spacing:.14em;color:var(--ink4);margin-right:2px}
+.bslot{min-width:62px;height:52px;padding:5px 8px;border:1px solid var(--line);background:rgba(11,16,20,.72);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;cursor:pointer;
+  box-shadow:0 3px 10px rgba(0,0,0,.25),inset 0 1px rgba(255,255,255,.03);transition:all .25s var(--ease)}
+.bslot:hover{border-color:var(--frost)}
+.bslot.empty{border-style:dashed;opacity:.3;cursor:default}
+.bslot.empty:hover{border-color:var(--line)}
+.bslot.full{border-color:var(--ember-dim);background:rgba(232,147,63,.05)}
+.bslot .bn{font-family:var(--serif);font-size:12px;color:var(--ink2);line-height:1.2}
+.bslot.full .bn{color:var(--ember)}
+.bslot .bc{font-family:var(--mono);font-size:9px;color:var(--ink4)}
+.bslot.full .bc{color:var(--ember-dim)}
+.baggrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px;margin:14px 0}
+.bagcard{border:1px solid var(--line);background:rgba(11,16,20,.75);padding:11px 13px;position:relative;
+  box-shadow:0 4px 14px rgba(0,0,0,.28),inset 0 1px rgba(255,255,255,.03)}
+.bagcard .bname{font-family:var(--serif);font-size:14px;color:var(--ink)}
+.bagcard .bnum{position:absolute;right:11px;top:9px;font-family:var(--mono);font-size:11px;color:var(--ember)}
+.bagcard .bdesc{font-family:var(--serif);font-size:12px;color:var(--ink3);line-height:1.7;margin-top:5px}
+.bagcard .beff{font-family:var(--mono);font-size:10px;color:var(--frost);margin-top:7px;line-height:1.7}
 
 /* 叙事玻璃面板 */
 .panel{position:relative;margin-top:16px;padding:24px 26px;
@@ -344,6 +375,7 @@ body.warm .stage::after{opacity:.1}
 
 <div class="main">
   <div class="resbar" id="resbar"></div>
+  <div class="bagbar" id="bagbar"></div>
   <div class="panel" id="panel"></div>
 </div>
 
@@ -356,20 +388,39 @@ body.warm .stage::after{opacity:.1}
    时间规则（v2.5 用户修正）：
      · 待着不动 = 时间不走
      · 做饭/生火/建造/探索/睡觉 = 各自耗时，按小时推进时钟
+   冻饿侵蚀（v2.9）：
+     · 危险度 d = max((50−体感)/50, (50−饱腹)/50)，0–1 线性
+     · 每次耗时动作判定一次：概率 d×45%，命中掉血 2+d×8
+     · 每流逝 1 小时再判定一次：概率 d×18%，命中掉血 1+d×4
+     · 同一局随机数由 saveSeed 派生，读档不能刷 outcome
+   背包与食谱（v2.9）：
+     · 背包 6 格，存放做好的食物；烤肉需要 食材1 + 燃料1 + 炉子
+     · 食谱表 RECIPES 驱动，demo 只开放烤肉，后续加菜只改表
      · 体温/饱食按小时流失；室内有火流失慢、户外流失快
      · 睡觉推进到次日，寒冷加剧
    ============================================================ */
 
 /* ---------- 音效 ---------- */
 var AUDIO=(function(){
-  var AD='audio/',ambOn=true,sfxOn=true,ctx=null;
-  var amb={wind:new Audio(AD+'wind-loop.mp3'),fire:new Audio(AD+'fire-loop.mp3')};
-  amb.wind.loop=true;amb.fire.loop=true;amb.wind.volume=0;amb.fire.volume=0;
-  var target={wind:.42,fire:0},raf=null;
-  function tick(){var ch=false;['wind','fire'].forEach(function(k){var a=amb[k],t=ambOn?target[k]:0,d=t-a.volume;
+  var AD='audio/',ambOn=true,sfxOn=true,ctx=null,unlocked=false;
+  var amb={wind:new Audio(AD+'wind-loop.mp3'),deep:new Audio(AD+'wind-deep.mp3'),fire:new Audio(AD+'fire-loop.mp3')};
+  Object.keys(amb).forEach(function(k){amb[k].loop=true;amb[k].volume=0;amb[k].preload='auto'});
+  var target={wind:.42,deep:.20,fire:0},raf=null;
+  function tick(){var ch=false;Object.keys(amb).forEach(function(k){var a=amb[k],t=ambOn?target[k]:0,d=t-a.volume;
     if(Math.abs(d)>.004){a.volume+=d*.06;ch=true}else if(a.volume!==t)a.volume=t});if(ch)raf=requestAnimationFrame(tick);else raf=null}
   function ramp(){if(!raf)raf=requestAnimationFrame(tick)}
-  function start(){try{if(amb.wind.paused)amb.wind.play().catch(function(){});if(amb.fire.paused)amb.fire.play().catch(function(){})}catch(e){}ramp()}
+  /* 浏览器自动播放策略：必须在用户首次交互时真正调用 play()；之后切场景只调音量 */
+  function start(){
+    unlocked=true;
+    Object.keys(amb).forEach(function(k){var a=amb[k];if(a.paused){try{var p=a.play();if(p&&p.catch)p.catch(function(){})}catch(e){}}});
+    ramp();
+  }
+  function scene(mode){
+    target.wind=mode==='warm'?.10:mode==='night'?.30:.42;
+    target.deep=mode==='warm'?.06:mode==='night'?.16:.20;
+    target.fire=mode==='warm'?.38:0;
+    if(unlocked)ramp();
+  }
   /* 肚子咕咕：低频振荡下滑 + 轻噪声，模拟腹鸣 */
   function growl(){
     if(!sfxOn)return;
@@ -389,11 +440,13 @@ var AUDIO=(function(){
     }catch(e){}
   }
   return {
-    scene:function(mode){start();target.wind=mode==='warm'?.10:mode==='night'?.30:.42;target.fire=mode==='warm'?.38:0;ramp()},
+    scene:scene,unlock:start,
     sfx:function(name,r){if(!sfxOn)return;start();var a=new Audio(AD+name+'.mp3');a.volume=(r&&r.v)||.55;
       if(r&&r.rate)a.playbackRate=r.rate;a.play().catch(function(){})},
     growl:function(){growl()},
-    toggleAmb:function(){ambOn=!ambOn;ramp();return ambOn},toggleSfx:function(){sfxOn=!sfxOn;return sfxOn}
+    setAmb:function(on){ambOn=!!on;if(ambOn)start();ramp();return ambOn},
+    isAmbOn:function(){return ambOn},
+    toggleAmb:function(){return AUDIO.setAmb(!ambOn)},toggleSfx:function(){sfxOn=!sfxOn;return sfxOn}
   };
 })();
 
@@ -493,6 +546,34 @@ var PLACE={
   lan:{name:'阿岚据点',hours:2,desc:'她点头时朝街角偏了一下下巴。那意思是：你可以来。',img:'shelter-cold.png',node:'lan'}
 };
 
+/* ---------- 背包与食谱 ---------- */
+var BAG_CAP=6;                                   // 背包容量（格）
+var ITEMS={                                      // 成品食物（可存进背包）
+  roast:{name:'烤肉',desc:'架在铁架上慢慢烤的，油还在响。吃下去身上会回暖。',sat:24,mood:8,warm:10}
+};
+var RECIPES={                                    // 食谱表：demo 只开放烤肉，后续可继续加
+  roast:{name:'烤肉',out:'roast',need:{food:1,fuel:1},hours:1,needFire:true,
+    desc:'我把肉架在炉子上，火不能大，慢慢翻。'}
+};
+function bagCount(){return S.bag.length}
+function bagAdd(id,n,src){
+  if(S.bag.length+n>BAG_CAP)return false;
+  for(var i=0;i<n;i++){S.bag.push(id);S.bagLog.push({id:id,d:1,src:src})}
+  return true;
+}
+function bagEat(id){
+  var i=S.bag.indexOf(id);if(i<0)return false;
+  S.bag.splice(i,1);S.bagLog.push({id:id,d:-1,src:'背包 · 食用'});
+  return true;
+}
+/* 吃背包里的东西：饱腹 / 心情 / 体感温度一起结算 */
+function eatItem(id){
+  var it=ITEMS[id];if(!it)return false;
+  if(!bagEat(id))return false;
+  dS(it.sat);dM(it.mood);dT(it.warm);
+  return true;
+}
+
 /* ---------- 状态 ---------- */
 var S=null;
 function newGame(){
@@ -500,10 +581,10 @@ function newGame(){
   document.getElementById('timeveil').classList.remove('show');
   document.getElementById('hudFixed').classList.remove('flowing');
   S={saveSeed:Math.floor(Math.random()*1e9),prof:null,day:1,hour:8,flow:false,fireLit:false,
-    T:70,H:100,Hmax:100,S:60,M:55,res:{},rel:{zhou:0,man:0,chen:-10,lan:0},
+    T:70,H:100,Hmax:100,S:60,M:55,res:{},bag:[],rel:{zhou:0,man:0,chen:-10,lan:0},act:0,
     fac:{stove:0,fence:0,bench:0},visited:{mall:false,clinic:false,school:false,factory:false,hideout:false,car:false,wall:false,gate:false,zhou:false,lan:false},
     flags:{observed:false,asked:false,injured:false,loot:false,dogDead:false,beaten:false,chenDead:false,parleyOK:false,warmer:false},
-    clues:[],echoes:[],events:[],diary:[],ledger:[],log:[],timeLog:[],beat:0,demoDone:false,node:0};
+    clues:[],echoes:[],events:[],diary:[],ledger:[],bagLog:[],log:[],timeLog:[],beat:0,demoDone:false,node:0};
   document.getElementById('settle').classList.remove('show');
   go('n0');
 }
@@ -516,9 +597,23 @@ function advance(hours,env,label){
   S.hour+=hours;
   var tRate=env==='warm'?-.3:env==='cold'?-1.6:env==='outdoor'?-3.0:env==='sleep'?-1.0:-1.0;
   var sRate=env==='outdoor'?1.5:env==='sleep'?.5:.9;
-  var before=Math.round(S.T);
+  var before=Math.round(S.T),prevT=S.T,prevS=S.S;
   S.T=clamp(S.T+tRate*hours,0,100);
   S.S=clamp(S.S-sRate*hours,0,100);
+  // 冻饿侵蚀（时间流逝部分）：逐小时判定，危险度越高越容易发作、发作越疼
+  var bleed=0,d0=dangerAt(prevT,prevS),d1=dangerAt(S.T,S.S);
+  var whole=Math.floor(hours),frac=hours-whole;
+  for(var i=0;i<whole;i++){
+    var di=(d0*(whole-i)+d1*i)/Math.max(1,whole);
+    if(di<0.05)continue;
+    S.act=(S.act||0)+1;
+    if(roll('ero_hour_'+S.act)<Math.round(di*18))bleed+=1+Math.round(di*4);
+  }
+  if(frac>0){
+    var df=(d0+d1)/2;
+    if(df>=0.05){S.act=(S.act||0)+1;if(roll('ero_hour_'+S.act)<Math.round(df*18))bleed+=1+Math.round(df*4)}
+  }
+  if(bleed>0){dH(-bleed);if(S.H<=0)S.H=1}
   // 心情：寒冷/挨饿掉心情，温暖/吃饱缓慢回升
   var mDrift=env==='warm'?.6:S.T<45?-1.2:S.S<35?-1.0:-.15;
   dM(mDrift*hours);
@@ -539,13 +634,39 @@ function hungerSideEffect(){
     if(roll('growl_'+S.timeLog.length)<55){sfx('breath',{v:.5,rate:.6});AUDIO.growl();toast('肚子不合时宜地叫了一声。')}
   }
 }
-/* 极端状态：冻僵 / 鸠形鹄面 时，每一步操作都要付出健康代价 */
+/* 冻饿侵蚀（随机触发 · 概率与伤害都随危险度线性上升）
+   危险度 d = max(体感危险, 饥饿危险)，两者都随属性下滑线性上升（0–1）
+     体感 50 以下开始算冷害：d_cold = (50 − T) / 50
+     饱腹 50 以下开始算饿害：d_hunger = (50 − S) / 50
+   触发规则：
+     · 每步操作：触发概率 d × 45%，命中伤害 2 + d × 8（2–10）
+     · 每流逝 1 小时：触发概率 d × 18%，命中伤害 1 + d × 4（1–5）
+   随机数由 saveSeed 派生：同一局不能靠重读档刷 outcome，换种子才会变 */
+function dangerAt(t,s){
+  var cold=clamp((50-t)/50,0,1),hunger=clamp((50-s)/50,0,1);
+  return Math.max(cold,hunger);
+}
+function dangerLevel(){return dangerAt(S.T,S.S)}
+function dangerBand(d){
+  if(d<0.15)return{id:'safe',name:'安全',cls:''};
+  if(d<0.40)return{id:'low',name:'轻微',cls:'ice'};
+  if(d<0.70)return{id:'mid',name:'明显',cls:'warn'};
+  return{id:'high',name:'剧烈',cls:'crit'};
+}
+/* 每步操作判定一次：概率线性，命中才掉血 */
 function extremeDrain(){
-  var f=feelBand(S.T).id==='frozen',h=satietyBand(S.S).id==='haggard',loss=(f?3:0)+(h?3:0);
-  if(!loss)return;
-  dH(-loss);if(S.H<=0)S.H=1;
+  var d=dangerLevel();
+  if(d<0.05)return 0;
+  S.act=(S.act||0)+1;
+  var p=Math.round(d*45);                       // 0–45%
+  if(roll('ero_step_'+S.act)>=p)return 0;        // 没触发：身体这次扛住了
+  var dmg=2+Math.round(d*8);                     // 2–10
+  dH(-dmg);if(S.H<=0)S.H=1;
   dM(-1);
-  toast((h?'饿得眼前发黑':'冻得浑身发僵')+'，每动一下都在耗掉身子。健康 −'+loss+'。');
+  sfx('ice-crack',{v:.3});
+  toast((d>=0.7?'寒气已经啃进骨头里':'冷和饿在拧我的身体')+'。这一下没扛住，健康 −'+dmg+'。');
+  renderHUD();
+  return dmg;
 }
 /* 远行 / 重体力：鸠形鹄面时禁用 */
 function tooWeak(){return satietyBand(S.S).id==='haggard'}
@@ -558,6 +679,7 @@ function withTimeFlow(baseHours,env,label,mutations,done){
   advance(hours,env,label);                            // 真实状态一步到位
   if(mutations)mutations();                            // 动作副作用（资源/体温/设施）
   hungerSideEffect();
+  extremeDrain();                                      // 动作本身的体力消耗：按危险度随机判定
   var to=snap();to.abs=from.abs+hours;                 // 连续小时，跨日也平滑
   playTimeFlow(from,to,hours,label,done);
 }
@@ -569,6 +691,7 @@ function playTimeFlow(from,to,hours,label,done){
   if(satietyBand(S.S).timeMul>1)cause.push('饥饿 · 更慢');
   if(feelBand(S.T).timeMul<1)cause.push('暖和 · 更快');
   if(feelBand(S.T).timeMul>1)cause.push('太冷 · 更慢');
+  if(dangerLevel()>=0.15)cause.push('冻饿侵蚀风险');
   document.getElementById('pgName').textContent=label;
   document.getElementById('pgHours').textContent='耗时 '+fmtH(hours)+' 小时'+(cause.length?' · '+cause.join('/'):'');
   veil.classList.add('show');hud.classList.add('flowing');
@@ -631,11 +754,26 @@ function setStage(img,title,tag,outdoor,warm,night,isMap){
   AUDIO.scene(night?'night':warm?'warm':'cold');
 }
 function renderRes(){
-  if(!S.prof){document.getElementById('resbar').innerHTML='';return}
-  var r=S.res,items=[['燃料',r.fuel],['食物',r.food],['药品',r.med],['工具',r.tool],['零件',r.part]];
+  if(!S.prof){document.getElementById('resbar').innerHTML='';document.getElementById('bagbar').innerHTML='';return}
+  var r=S.res,items=[['燃料',r.fuel],['食材',r.food],['药品',r.med],['工具',r.tool],['零件',r.part]];
   if(r.notes)items.push(['笔记页',r.notes]);if(r.keepsake)items.push(['纪念物',r.keepsake]);if(r.baton)items.push(['警棍',r.baton]);
   document.getElementById('resbar').innerHTML=items.map(function(x){var c=x[1]===0?'zero':x[1]<=1?'low':'';
     if(x[0]==='燃料'&&x[1]>0)c+=' ember';return'<div class="res '+c+'">'+x[0]+' <b>'+x[1]+'</b></div>'}).join('');
+  renderBag();
+}
+/* 背包条：占用格显示物品，空格留白（同类只在最后一格标数量） */
+function renderBag(){
+  var el=document.getElementById('bagbar');if(!el)return;
+  var slots='';
+  for(var i=0;i<BAG_CAP;i++){
+    if(i<S.bag.length){var k=S.bag[i],it=ITEMS[k]||{name:'?'};
+      var rest=S.bag.slice(i+1),last=rest.indexOf(k)<0;
+      slots+='<div class="bslot full" data-bag="1"><span class="bn">'+it.name+'</span>'+
+        '<span class="bc">'+(last?'×'+S.bag.filter(function(x){return x===k}).length:'')+'</span></div>';
+    }else slots+='<div class="bslot empty"><span class="bc">空格</span></div>';
+  }
+  el.innerHTML='<span class="baglab">背包 '+bagCount()+'/'+BAG_CAP+'</span>'+slots;
+  el.querySelectorAll('[data-bag]').forEach(function(n){n.onclick=function(){go('bag')}});
 }
 function renderHUD(){
   var live=!Display,abs=live?absHour(S):Display.abs;
@@ -648,6 +786,7 @@ function renderHUD(){
     document.body.classList.contains('night')?'<span class="hf-state night">入夜 · 静止</span>':
     '<span class="hf-state">静止 · 室内</span>';
   var sb=satietyBand(full),hb=healthBand(H,inj),fb=feelBand(T),mb=moodBand(M);
+  var dl=live?dangerLevel():dangerAt(Display.T,Display.S),db=dangerBand(dl);
   function it(lbl,band,pct){
     return'<div class="hf-item"><span class="lbl">'+lbl+'</span><span class="val '+band.cls+'">'+band.name+'</span>'+
       (pct!=null?'<div class="mini"><i class="'+band.cls+'" style="width:'+clamp(pct,0,100)+'%"></i></div>':'')+'</div>'}
@@ -656,13 +795,15 @@ function renderHUD(){
       '<div class="hf-day">DAY '+String(day).padStart(2,'0')+' · 室内 '+ambT+'°C</div>'+
       '<div class="hf-clock">'+hh+'</div>'+
     '</div>'+state+
+    (dl>=0.15?'<span class="hf-state ero '+db.cls+'">侵蚀 · '+db.name+'</span>':'')+
     '<div class="hf-grid">'+
       it('健康',hb,H/Hmax*100)+it('心情',mb,M)+
       it('体感温度',fb,T)+it('饱腹',sb,full)+
       it('环境温度',{name:ambT+'°C',cls:'',desc:''},null)+
       it('室外温度',{name:outT+'°C',cls:'cold',desc:''},null)+
-    '</div>';
+    '</div><button class="hf-audio'+(AUDIO.isAmbOn()?'':' muted')+'" id="hfAudio" title="环境音开关">♪</button>';
   document.getElementById('brandSub').innerHTML='BELOW ZERO · DAY '+String(day).padStart(2,'0')+' · <b>'+hh+'</b>';
+  syncAudioButtons();
   renderRes();
 }
 function panel(html){document.getElementById('panel').innerHTML=html;renderHUD()}
@@ -671,7 +812,7 @@ function opt(n,verb,text,fn,dis,hint,cost,cls){
   return'<button class="opt '+(cls||'')+'" '+(dis?'disabled':'')+' data-opt="'+n+'"><span class="num">'+n+'</span><span class="verb">'+verb+'</span><span>'+text+(cost?'<span class="cost">'+cost+'</span>':'')+'</span></button>'
 }
 function bind(opts){opts.forEach(function(o){var b=document.querySelector('[data-opt="'+o.n+'"]');
-  if(b&&!o.dis)b.onclick=function(){AUDIO.sfx('ui-click',{v:.4});extremeDrain();o.fn()}})}
+  if(b&&!o.dis)b.onclick=function(){AUDIO.sfx('ui-click',{v:.4});o.fn()}})}
 function toast(m){var t=document.getElementById('toast');t.textContent=m;t.classList.add('show');clearTimeout(t._t);t._t=setTimeout(function(){t.classList.remove('show')},2800)}
 function sfx(n,o){AUDIO.sfx(n,o)}
 function talentLine(type,text){return type?'<div class="talent"><span class="who">'+PROF[S.prof].name+' · '+type+'</span>'+text+'</div>':''}
@@ -724,34 +865,82 @@ NODES.hub=function(){
     '避难所 · '+(warm?'炉火未熄':'冷得透骨'),false,warm,false);
   var fhtml=Object.keys(FAC).map(function(k){var f=FAC[k],on=S.fac[k]>0;
     return'<div class="fac '+(on?'on':'')+'"><div class="fn">'+f.name+'</div><div class="fl">'+(on?f.on:f.off)+'</div></div>'}).join('');
-  var os=[
-    {n:1,verb:'做饭',text:'我把锅架起来，热一点吃的。',hint:'食物 −1 · 饱食上升 · 心情小升',cost:'耗时 1 小时'+costNote(1),
-      dis:S.res.food<=0||S.fac.stove<=0,fn:function(){withTimeFlow(1,warm?'warm':'cold','做饭',function(){
-        chg('food',-1,'避难所 · 做饭');dS(25);dM(6);S.flags.warmer=true;
-      },function(){sfx('match-strike',{v:.4});toast('吃饱了些，心里也踏实一点。');go('hub')})}},
-    {n:2,verb:'生火',text:warm?'火还烧着。我再添一块燃料。':'我把燃料塞进炉子。',hint:'燃料 −1 · 暖意回升 · 心情小升',cost:'耗时 0.5 小时'+costNote(.5),
-      dis:S.res.fuel<=0,fn:function(){withTimeFlow(.5,'warm','生火',function(){
-        chg('fuel',-1,'避难所 · 生火');dT(S.fac.stove>0?18:10);dM(5);S.flags.warmer=true;S.fireLit=true;
-      },function(){sfx('match-strike');toast(S.fac.stove>0?'暖色爬上指尖。':'没有好炉子，火留不住多少热。');go('hub')})}},
-    {n:3,verb:'建造',text:'我把拆下来的零件归置一下。',hint:tooWeak()?'鸠形鹄面 · 重活做不动':'零件 + 工具 → 修好设施',cost:'耗时 2 小时'+costNote(2),
-      dis:tooWeak(),fn:function(){go('build')}},
-    {n:4,verb:'探索',text:'我穿上外套，推门出去。',hint:'时钟与体温飞速流逝 · 回来后不再自动走',cost:'按地点 1–3 小时',
-      fn:function(){go('map')}},
-    {n:5,verb:'日记',text:'我翻开那本写了一半的日记。',hint:'纯阅读 · 不花时间',cost:'0 小时',
-      fn:function(){toast(S.diary.length?S.diary.join(' ／ '):'还没有写下什么。');go('hub')}},
-    {n:6,verb:'睡觉',text:'我把门闩上，躺下。',hint:'推进到次日 · 寒冷加剧 · 夜袭判定',cost:'4 小时 / 睡到天亮',
-      fn:function(){go('night')}}
-  ];
-  if(S.prof==='doctor'&&(S.flags.injured||S.H<S.Hmax))os.push({n:8,verb:'【处置】',text:'我用药品给自己处理伤口。',
+  var os=[];
+  /* 烹饪：由食谱表驱动，后续加菜只需往 RECIPES 里加一行 */
+  Object.keys(RECIPES).forEach(function(rid,i){
+    var rc=RECIPES[rid],need=rc.need;
+    var lack=[];
+    if(S.res.food<(need.food||0))lack.push('食材');
+    if(S.res.fuel<(need.fuel||0))lack.push('燃料');
+    if(rc.needFire&&!S.fireLit)lack.push('火');
+    if(bagCount()+1>BAG_CAP)lack.push('背包已满');
+    os.push({n:i+1,verb:'做 · '+rc.name,
+      text:lack.length?('缺 '+lack.join('、')+'，还做不成。'):rc.desc,
+      hint:'食材 −'+(need.food||0)+' · 燃料 −'+(need.fuel||0)+' · 产出'+ITEMS[rc.out].name+'入背包',
+      cost:lack.length?('缺 '+lack.join('、')):('耗时 '+rc.hours+' 小时'+costNote(rc.hours)),dis:lack.length>0,
+      fn:function(){withTimeFlow(rc.hours,warm?'warm':'cold','做 · '+rc.name,function(){
+        if(need.food)chg('food',-need.food,'避难所 · '+rc.name);
+        if(need.fuel)chg('fuel',-need.fuel,'避难所 · '+rc.name);
+        bagAdd(rc.out,1,'避难所 · '+rc.name);dM(3);S.flags.warmer=true;
+      },function(){sfx('match-strike',{v:.4});toast('做好了，收进背包。');go('hub')})}});
+  });
+  var base=Object.keys(RECIPES).length;
+  os.push({n:base+1,verb:'生吃',text:'我撕开冻硬的肉，直接往嘴里塞。',hint:'食材 −1 · 饱食上升少 · 心情下降 · 快',
+    cost:'耗时 0.5 小时'+costNote(.5),dis:S.res.food<=0,
+    fn:function(){withTimeFlow(.5,'cold','生吃',function(){
+      chg('food',-1,'避难所 · 生吃');dS(12);dM(-4);
+    },function(){toast('冰碴硌牙，但胃里总算有点东西。');go('hub')})}});
+  os.push({n:base+2,verb:'生火',text:warm?'火还烧着。我再添一块燃料。':'我把燃料塞进炉子。',hint:'燃料 −1 · 暖意回升 · 心情小升',cost:'耗时 0.5 小时'+costNote(.5),
+    dis:S.res.fuel<=0,fn:function(){withTimeFlow(.5,'warm','生火',function(){
+      chg('fuel',-1,'避难所 · 生火');dT(S.fac.stove>0?18:10);dM(5);S.flags.warmer=true;S.fireLit=true;
+    },function(){sfx('match-strike');toast(S.fac.stove>0?'暖色爬上指尖。':'没有好炉子，火留不住多少热。');go('hub')})}});
+  os.push({n:base+3,verb:'建造',text:'我把拆下来的零件归置一下。',hint:tooWeak()?'鸠形鹄面 · 重活做不动':'零件 + 工具 → 修好设施',cost:'耗时 2 小时'+costNote(2),
+    dis:tooWeak(),fn:function(){go('build')}});
+  os.push({n:base+4,verb:'探索',text:'我穿上外套，推门出去。',hint:'时钟与体温飞速流逝 · 回来后不再自动走',cost:'按地点 1–3 小时',
+    fn:function(){go('map')}});
+  os.push({n:base+5,verb:'背包',text:'我解开背包，把东西摆在地上。',hint:'查看存下的食物 · 食用可回温回饱',cost:'0 小时',
+    fn:function(){go('bag')}});
+  os.push({n:base+6,verb:'日记',text:'我翻开那本写了一半的日记。',hint:'纯阅读 · 不花时间',cost:'0 小时',
+    fn:function(){toast(S.diary.length?S.diary.join(' ／ '):'还没有写下什么。');go('hub')}});
+  os.push({n:base+7,verb:'睡觉',text:'我把门闩上，躺下。',hint:'推进到次日 · 寒冷加剧 · 夜袭判定',cost:'4 小时 / 睡到天亮',
+    fn:function(){go('night')}});
+  if(S.prof==='doctor'&&(S.flags.injured||S.H<S.Hmax))os.push({n:base+8,verb:'【处置】',text:'我用药品给自己处理伤口。',
     hint:'药品 −1 · 医生治疗：回血加倍 · 心情小升',cost:'耗时 1 小时'+costNote(1),dis:S.res.med<=0,
     fn:function(){withTimeFlow(1,'warm','医生 · 处置伤口',function(){
       chg('med',-1,'避难所 · 自我处置');dH(30);dM(4);S.flags.undressed=true;
     },function(){sfx('page-turn',{v:.4});toast('伤口处理妥当，血色回来了不少。');go('hub')})}});
-  if(S.demoDone)os.push({n:7,verb:'放弃挣扎',text:'我不想再撑下去了。',cls:'danger',cost:'0 小时',fn:function(){
+  if(S.demoDone)os.push({n:base+9,verb:'放弃挣扎',text:'我不想再撑下去了。',cls:'danger',cost:'0 小时',fn:function(){
     if(window.confirm('放弃挣扎意味着结束这一局。\n\n本次游戏将就此结束，你会看到最终结局。确定要放下吗？'))go('ending')}});
   panel('<p class="narr">屋外白茫茫一片。屋里只有炉子的余温、一张薄床，和堆在角落的几样家什。'+(!S.flags.warmer?'手指还是僵的。':'')+'</p>'+
     (S.demoDone?'<p class="narr sub">昨夜过去了。今天比昨天更冷一点，出门前想清楚。</p>':'')+
     '<div class="facs">'+fhtml+'</div>'+
+    '<div class="opts">'+os.map(function(o){return opt(o.n,o.verb,o.text,o.fn,o.dis,o.hint,o.cost)}).join('')+'</div>');
+  bind(os);
+};
+
+/* —— 背包：存放做好的食物，可取用 —— */
+NODES.bag=function(){
+  var warm=S.fireLit;
+  setStage(IMG+(warm?'shelter-warm.png':'shelter-cold.png'),'我把东西摊在脚边','避难所 · 背包',false,warm,false);
+  var ids=Object.keys(ITEMS).filter(function(k){return S.bag.indexOf(k)>=0});
+  var cards=ids.map(function(k){
+    var n=S.bag.filter(function(x){return x===k}).length,it=ITEMS[k];
+    return'<div class="bagcard"><span class="bnum">×'+n+'</span><div class="bname">'+it.name+'</div>'+
+      '<div class="bdesc">'+it.desc+'</div>'+
+      '<div class="beff">饱食 +'+it.sat+' · 心情 +'+it.mood+' · 体感 +'+it.warm+'</div></div>';
+  }).join('');
+  if(!cards)cards='<p class="narr sub">背包是空的。桌上只有炉子、零件，和一点冷。</p>';
+  var os=[];
+  ids.forEach(function(k,i){
+    os.push({n:i+1,verb:'吃 · '+ITEMS[k].name,text:'我把'+ITEMS[k].name+'拿出来，就着炉火啃。',
+      hint:'从背包取用 · 饱食与体感上升 · 耗时 0.5 小时',cost:'耗时 0.5 小时'+costNote(.5),
+      fn:function(){withTimeFlow(.5,warm?'warm':'cold','吃 · '+ITEMS[k].name,function(){
+        eatItem(k);
+      },function(){sfx('breath',{v:.5});toast('热的东西滑进胃里，手指终于有点知觉。');go('bag')})}});
+  });
+  os.push({n:os.length+1,verb:'收起背包',text:'我把东西塞回包里。',hint:'避难所',cost:'0 小时',fn:function(){go('hub')}});
+  panel('<p class="narr sub">包里的东西不多。每一份都是拿命换的——得省着吃，也得记得它还在。</p>'+
+    (ids.length?'<div class="baggrid">'+cards+'</div>':'')+
     '<div class="opts">'+os.map(function(o){return opt(o.n,o.verb,o.text,o.fn,o.dis,o.hint,o.cost)}).join('')+'</div>');
   bind(os);
 };
@@ -804,8 +993,8 @@ NODES.map=function(){
     '<div class="maplegend">○ 可探索 <i class="e"></i> 认识的人 · 据点随关系显露</div>';
   panel(tip+'<div class="opts"><button class="opt" data-opt="9"><span class="num">9</span><span class="verb">返回</span><span>我再想想，先不出去。</span></button></div>');
   document.querySelectorAll('[data-place]').forEach(function(b){if(b.disabled)return;b.onclick=function(){
-    AUDIO.sfx('snow-step');extremeDrain();var k=b.getAttribute('data-place');goOut(k,function(){go(PLACE[k].node||k)})}});
-  document.querySelector('[data-opt="9"]').onclick=function(){extremeDrain();go('hub')};
+    AUDIO.sfx('snow-step');var k=b.getAttribute('data-place');goOut(k,function(){go(PLACE[k].node||k)})}});
+  document.querySelector('[data-opt="9"]').onclick=function(){go('hub')};
 };
 
 /* —— 探索：废弃汽车 + 犬战斗 —— */
@@ -820,9 +1009,9 @@ NODES.car=function(){
     var talent=PROF[S.prof].talent==='threatRead'?talentLine('恶意感知','攻击概率 55% —— 这个数在我脑子里自己跳了出来。'):
       PROF[S.prof].talent==='relationRead'?talentLine('察言观色','这里没有人可察。'):'';
     var os=[
-      {n:1,verb:'搜驾驶座',text:'我在座位缝里摸了摸。',hint:'食物 / 零件',cost:'含在往返时间内',fn:function(){
+      {n:1,verb:'搜驾驶座',text:'我在座位缝里摸了摸。',hint:'食材 / 零件',cost:'含在往返时间内',fn:function(){
         chg('food',1,'废弃汽车 · 驾驶座');if(PROF[S.prof].name==='机械师')chg('part',1,'废弃汽车 · 拆解');
-        if(S.fac.bench>0)chg('part',1,'废弃汽车 · 工具台拆解');sfx('snow-step');toast('搜到：食物 +1');go('car')}},
+        if(S.fac.bench>0)chg('part',1,'废弃汽车 · 工具台拆解');sfx('snow-step');toast('搜到：食材 +1');go('car')}},
       {n:2,verb:'搜后备箱',text:'我掀开后备箱盖。',hint:'燃料 / 药品 · 触发遭遇',cost:'含在往返时间内',fn:function(){
         chg('fuel',1,'废弃汽车 · 后备箱');chg('med',1,'废弃汽车 · 后备箱');sfx('ice-crack');S.flags.loot=true;S.beat=1;go('car')}},
       {n:3,verb:'回避难所',text:'我先不碰它，回去再说。',hint:'保命',cost:'0 小时',fn:function(){backHome('你什么也没带走')}}
@@ -839,7 +1028,7 @@ NODES.car=function(){
   function next(){S.beat++;go('car')}
   function doAttack(p,rr){
     if(rr<p){if(b>=3){S.flags.dogDead=true;chg('food',1,'废弃汽车 · 战利品');S.diary.push('我杀了一只看家的狗。')}
-      toast('判定成功。'+(b>=3?'战利品：食物 +1':''));sfx('snow-step');next()}
+      toast('判定成功。'+(b>=3?'战利品：食材 +1':''));sfx('snow-step');next()}
     else{hurt(12);if(b>=3){S.flags.beaten=true;S.diary.push('我没能击退它，带着伤走开了。')}
       toast('判定失败。'+(b>=3?'进入重伤：代价被记下。':'掉了些血。'));next()}
   }
@@ -851,7 +1040,7 @@ NODES.car=function(){
     2:[{verb:'防御',text:'我侧过身，用胳膊护住脖子。',hint:'挡下主要伤害 · H−5',fn:function(){dH(-5);sfx('ice-crack');toast('胳膊一麻，但脖子还在。');next()}},
        {verb:'进攻',text:'我把撬棍捅出去。',hint:'判定',fn:function(){doAttack(pOf(0),r)}},
        {verb:'撤退',text:'我翻过车头，往另一边跑。',hint:'脱离',fn:function(){toast('你翻过车头，甩开了它。');S.beat=4;go('car')}}],
-    3:[{verb:'进攻',text:'我再补一下。',hint:'判定 · 胜则食物 +1',fn:function(){doAttack(pOf(5),r)}},
+    3:[{verb:'进攻',text:'我再补一下。',hint:'判定 · 胜则食材 +1',fn:function(){doAttack(pOf(5),r)}},
        {verb:'利用环境',text:'我拽开后备箱盖挡在身前。',hint:'消耗环境 · 稳一手',fn:function(){doAttack(pOf(12),r)}},
        {verb:'撤退',text:'我不再回头，往有烟的方向走。',hint:'保命 · 空手',fn:function(){toast('你没有回头。');S.beat=4;go('car')}}]
   };
@@ -877,7 +1066,7 @@ NODES.wall=function(){
         var base=S.flags.dogDead?15:30;if(PROF[S.prof].name==='医生')base=35;
         deltaF('zhou',base,'我给他处理了手上的伤。');sfx('page-turn',{v:.4});
         toast('老周 '+(base>0?'+':'')+base+'（'+band(S.rel.zhou)+'）· 传导：小满 / 陈九');backHome('我离开了墙根')}},
-    {n:2,verb:'分享',text:'我把自己那份吃的掰了一半给他。',hint:'食物 −1',cost:'含在往返时间内',positive:true,dis:S.res.food<=0||moodBlocked(true),
+    {n:2,verb:'分享',text:'我把自己那份吃的掰了一半给他。',hint:'食材 −1',cost:'含在往返时间内',positive:true,dis:S.res.food<=0||moodBlocked(true),
       fn:function(){chg('food',-1,'墙根 · 分享');dM(4);deltaF('zhou',20,'我把自己那份吃的掰了一半给他。');toast('老周 +20（'+band(S.rel.zhou)+'）');backHome('我离开了墙根')}},
     {n:3,verb:'沉默',text:'我攥紧手套，转身往回走。',hint:(lowMood()?'心情低落 · ':'')+'冷漠 · 关系负向',cost:'0 小时',negative:true,
       fn:function(){var d=lowMood()?-16:-10;dM(-3);deltaF('zhou',d,'我攥紧手套，转身往回走。');toast('老周 '+d+'（'+band(S.rel.zhou)+'）');backHome('我离开了墙根')}},
@@ -920,7 +1109,7 @@ lootScene('mall','塌了一半的货架','mall.png',
   '卷帘门被人撬开又半掩回去。货架倒了一排，地上是踩碎的玻璃和几只还没开封的罐头。',
   [{verb:'搜货架',text:'我顺着货架一排排摸过去。',fn:function(){
       chg('food',2,'商场 · 货架');chg('part',1,'商场 · 货架');dM(2);sfx('snow-step');
-      toast('找到一些食物和零件。');backHome('我离开了商场')}},
+      toast('找到一些食材和零件。');backHome('我离开了商场')}},
    {verb:'撬储物柜',text:'角落的柜子还锁着。我用撬棍别开。',fn:function(){
       if(PROF[S.prof].name==='机械师'||PROF[S.prof].equip>=5){chg('tool',1,'商场 · 储物柜');chg('fuel',1,'商场 · 储物柜');toast('柜子里有工具和燃料。')}
       else{hurt(6);toast('柜子边缘割开了手。')}backHome('我离开了商场')}},
@@ -930,7 +1119,7 @@ lootScene('school','结霜的课桌','school.png',
   '黑板空着。课桌翻倒，雪从破窗飘进来，在地板上积了薄薄一层。储物柜有一半还关着。',
   [{verb:'翻课桌',text:'我在课桌抽屉里翻找。',fn:function(){
       chg('food',1,'学校 · 课桌');chg('med',1,'学校 · 课桌');dM(2);sfx('page-turn',{v:.4});
-      toast('找到一点食物和药。');backHome('我离开了学校')}},
+      toast('找到一点食材和药。');backHome('我离开了学校')}},
    {verb:'开储物柜',text:'我一排排拉开柜门。',fn:function(){
       var r=roll('school_locker');if(r<40){chg('tool',1,'学校 · 储物柜');toast('柜子里有把小工具。')}
       else if(r<75){chg('part',2,'学校 · 储物柜');toast('找到些能用的零件。')}
@@ -953,7 +1142,7 @@ lootScene('hideout','一点暖光','shelter-cold.png',
       dM(8);dT(3);S.flags.warmer=true;sfx('match-strike',{v:.3});
       toast('缓过来一些。');backHome('我离开了藏身点')}},
    {verb:'翻柜子',text:'我看看柜子里留了什么。',fn:function(){
-      var r=roll('hideout_cabinet');if(r<50){chg('food',1,'藏身点 · 柜子');chg('med',1,'藏身点 · 柜子');toast('柜子里有食物和药。')}
+      var r=roll('hideout_cabinet');if(r<50){chg('food',1,'藏身点 · 柜子');chg('med',1,'藏身点 · 柜子');toast('柜子里有食材和药。')}
       else{toast('柜子是空的。')}backHome('我离开了藏身点')}},
    {verb:'返回',text:'我不打扰这里。',fn:function(){backHome('我什么也没带走')}}]);
 
@@ -986,7 +1175,7 @@ NODES.lan=function(){
   var narr='<p class="narr">门开了一条缝，她看了我一眼，把门拉大了一点。里面堆着分好的物资。</p>'+
     '<p class="narr sub">'+tone('lan')+'</p>';
   var os=[
-    {n:1,verb:'交换',text:'我拿出食物，指了指她的燃料。',fn:function(){
+    {n:1,verb:'交换',text:'我拿出食材，指了指她的燃料。',fn:function(){
       if(S.res.food<=0||S.res.fuel<=0){toast('我拿不出能换的东西。');return}
       chg('food',-1,'阿岚据点 · 交换');chg('fuel',1,'阿岚据点 · 交换');dM(3);
       deltaF('lan',5,'我和阿岚换了一点燃料。');toast('交换成了。');backHome('我离开了阿岚据点')}},
@@ -1039,7 +1228,7 @@ NODES.night=function(){
   var os=[
     {n:1,verb:'短睡',text:'我先睡四个小时，醒来看一眼火。',hint:'推进 4 小时 · 可继续活动 · 夜袭判定',cost:'耗时 4 小时',fn:function(){
       withTimeFlow(4,S.fireLit?'warm':'cold','短睡 4 小时',null,function(){doRaid(rr,raidChance,true);go('hub')})}},
-    {n:2,verb:'睡到天亮',text:'我把门闩上，一直睡到天亮。',hint:'推进到次日 08:00 · 寒冷加剧 · 夜袭判定',cost:'耗时 '+(nightH+8)+' 小时',
+    {n:2,verb:'睡到天亮',text:'我把门闩上，一直睡到天亮。',hint:'推进到次日 08:00 · 寒冷加剧 · 夜袭判定',cost:'耗时 '+fmtH(nightH+8)+' 小时',
       fn:function(){withTimeFlow(nightH+8,'sleep','睡到天亮',function(){
         S.visited={mall:false,clinic:false,school:false,factory:false,hideout:false,car:false,wall:false,gate:false,zhou:false,lan:false};dT(-5);dM(-6);S.fireLit=false;
       },function(){doRaid(rr,raidChance,false);go('wording')})}}
@@ -1074,11 +1263,20 @@ NODES.wording=function(){
 NODES.settle=function(){
   sfx('page-turn',{v:.5});var el=document.getElementById('settle');
   var agg={};S.ledger.forEach(function(x){if(!agg[x.item])agg[x.item]={d:0,src:x.src};agg[x.item].d+=x.d});
-  var label={fuel:'燃料',food:'食物',med:'药品',tool:'工具',part:'零件'},gains=[],losses=[];
+  var label={fuel:'燃料',food:'食材',med:'药品',tool:'工具',part:'零件',roast:'烤肉'},gains=[],losses=[];
   Object.keys(agg).forEach(function(k){var d=agg[k].d;if(!d)return;(d>0?gains:losses).push([label[k]||k,(d>0?'+':'−')+Math.abs(d),agg[k].src])});
   var resRows='',di=0;gains.concat(losses).forEach(function(x){var cls=x[1][0]==='+'?'gain':'loss';
     resRows+='<div class="srow" style="animation-delay:'+(di++*130)+'ms"><span class="k">'+x[0]+'</span><span class="v '+cls+'">'+x[1]+'<span class="src" data-src="'+x[2]+'">↗</span></span></div>'});
   if(!resRows)resRows='<div class="srow"><span class="k">今天，什么也没发生。我把这句写下了。</span></div>';
+  var bagRows='';
+  var bagIds=Object.keys(ITEMS).filter(function(k){return S.bag.indexOf(k)>=0});
+  bagIds.forEach(function(k,bi){
+    var n=S.bag.filter(function(x){return x===k}).length,it=ITEMS[k];
+    bagRows+='<div class="srow" style="animation-delay:'+(300+bi*100)+'ms"><span class="k">背包 · '+it.name+'</span>'+
+      '<span class="v" style="font-family:var(--serif);font-size:13px">×'+n+'</span></div>';
+  });
+  if(bagRows)bagRows+='<div class="srow" style="animation-delay:'+(300+bagIds.length*100)+'ms"><span class="k">包里还剩</span>'+
+    '<span class="v" style="font-family:var(--serif);font-size:12px;color:var(--ink4)">'+bagCount()+'/'+BAG_CAP+' 格</span></div>';
   var timeRows=S.timeLog.map(function(x,i){return'<div class="srow" style="animation-delay:'+(200+i*90)+'ms"><span class="k">'+x.label+'</span><span class="v" style="font-family:var(--serif);font-size:12px">花去 '+fmtH(x.h)+' 小时 · 体感'+(x.dT<0?'更冷':x.dT>0?'回暖':'未变')+'</span></div>'}).join('');
   var people='';
   if(S.rel.zhou!==0||S.echoes.some(function(e){return e.who==='老周'}))people+='<div class="srow"><span class="k">老周</span><span class="v" style="font-family:var(--serif);font-size:13px">'+tone('zhou')+'</span></div>';
@@ -1094,6 +1292,7 @@ NODES.settle=function(){
   el.innerHTML='<div class="sheet"><h2>第一天 · 夜</h2><div class="sub">DAILY SETTLEMENT · 点击任意处全显</div>'+
     '<div class="sgroup"><div class="gt">时间都花在哪儿了</div>'+timeRows+'</div>'+
     '<div class="sgroup"><div class="gt">物资得失</div>'+resRows+'</div>'+
+    (bagRows?'<div class="sgroup"><div class="gt">背包里的东西</div>'+bagRows+'</div>':'')+
     '<div class="sgroup"><div class="gt">遇到的人</div>'+people+'</div>'+
     '<div class="sgroup"><div class="gt">关系变化 · 点开可回溯</div>'+relRows+'<div class="trace" id="traceBox"></div></div>'+
     (coldLines?'<div class="sgroup"><div class="gt">身体与痕迹</div>'+coldLines+'</div>':'')+
@@ -1119,8 +1318,12 @@ NODES.ending=function(){
   else if(S.flags.chenDead){title='铁门之后';body='阿岚隔着铁门说："你身上有血腥味。离我的东西远点。"<br>那条路，对我关上了。'}
   else if(S.flags.parleyOK){title='炉边的位置';body='老周叫我"孩子"，小满把知道的都告诉了我。<br>温暖是稀缺的，是我用今天换来的。'}
   else{title='又一个清晨';body='天亮了。我还活着，但没人主动跟我说话。<br>风里有股铁锈味，我得在冷下来之前做决定。'}
+  var bagLine=bagCount()?('背包 '+bagCount()+'/'+BAG_CAP+' 格 · '+
+    Object.keys(ITEMS).filter(function(k){return S.bag.indexOf(k)>=0}).map(function(k){
+      return ITEMS[k].name+'×'+S.bag.filter(function(x){return x===k}).length}).join('、')+' '):'背包空着 ';
   var stats='健康'+healthBand(S.H,S.flags.injured).name+' · 心情'+moodBand(S.M).name+' · 体感'+feelBand(S.T).name+' · 饱腹'+satietyBand(S.S).name+'<br>'+
     '老周（'+band(S.rel.zhou)+'） · 小满（'+band(S.rel.man)+'） · 陈九（'+band(S.rel.chen)+'） · 阿岚（'+band(S.rel.lan)+'）<br>'+
+    bagLine+'<br>'+
     '本次游戏共花去 '+fmtH(S.timeLog.reduce(function(a,b){return a+b.h},0))+' 小时 · 措辞：'+S.diaryWording+' · 职业：'+PROF[S.prof].name;
   panel('<p class="narr">'+body+'</p><div class="risk"><div class="lbl">本局状态</div><div class="txt" style="font-family:var(--mono);font-size:12px;line-height:2">'+stats+'</div></div>'+
     '<div class="opts"><button class="opt" data-opt="1"><span class="num">1</span><span class="verb">重开</span><span>换一个职业，或同一步走另一条路。</span></button></div>');
@@ -1128,9 +1331,21 @@ NODES.ending=function(){
 };
 
 /* ---------- 控制 ---------- */
-document.getElementById('ambBtn').onclick=function(){var on=AUDIO.toggleAmb();this.textContent=on?'♪ 环境音 开':'♪ 环境音 关';this.classList.toggle('muted',!on)};
+function syncAudioButtons(){
+  var on=AUDIO.isAmbOn(),b=document.getElementById('ambBtn'),h=document.getElementById('hfAudio');
+  if(b){b.textContent=on?'♪ 环境音 开':'♪ 环境音 关';b.classList.toggle('muted',!on)}
+  if(h){h.textContent=on?'♪':'✕';h.title=on?'环境音：开（点击关闭）':'环境音：关（点击开启）';h.classList.toggle('muted',!on)}
+}
+function setAmbient(on){AUDIO.setAmb(on);syncAudioButtons()}
+document.getElementById('ambBtn').onclick=function(){setAmbient(!AUDIO.isAmbOn())};
 document.getElementById('sfxBtn').onclick=function(){var on=AUDIO.toggleSfx();this.textContent=on?'♫ 音效 开':'♫ 音效 关';this.classList.toggle('muted',!on)};
 document.getElementById('resetBtn').onclick=function(){newGame()};
+document.getElementById('hudFixed').addEventListener('click',function(e){
+  if(e.target&&e.target.closest&&e.target.closest('.hf-audio'))setAmbient(!AUDIO.isAmbOn());
+});
+/* 首次任意交互解锁环境音；后续场景切换只调音量，不再反复触发 play() */
+function unlockAudio(){AUDIO.unlock();['pointerdown','keydown','touchstart'].forEach(function(ev){document.removeEventListener(ev,unlockAudio)})}
+['pointerdown','keydown','touchstart'].forEach(function(ev){document.addEventListener(ev,unlockAudio)});
 newGame();
 </script>
 </body>
