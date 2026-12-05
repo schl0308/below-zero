@@ -26,32 +26,30 @@ body{
 }
 body.warm{background:radial-gradient(ellipse 80% 50% at 50% 100%,var(--warm-glow),transparent 70%),#0b0807}
 
-/* ============ 固定左上角基础信息仪表 ============ */
-.hud-fixed{position:fixed;top:58px;left:14px;z-index:62;width:250px;padding:12px 14px 13px;
-  background:linear-gradient(155deg,rgba(18,25,30,.94),rgba(8,12,16,.97));
-  border:1px solid var(--line);border-top-color:rgba(255,255,255,.12);
-  box-shadow:0 14px 38px rgba(0,0,0,.65),inset 0 1px rgba(255,255,255,.04);
-  -webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);pointer-events:none}
-.hf-day{font-family:var(--mono);font-size:10px;letter-spacing:.14em;color:var(--ink3);margin-bottom:1px}
-.hf-clock{font-family:var(--mono);font-size:40px;line-height:1.05;color:var(--ink);letter-spacing:.01em;
-  text-shadow:0 2px 16px rgba(0,0,0,.85);font-variant-numeric:tabular-nums;transition:color .3s var(--ease),text-shadow .3s var(--ease)}
-.hud-fixed.flowing .hf-clock{color:var(--ember);text-shadow:0 0 22px var(--ember-dim)}
-.hf-state{display:inline-block;margin-top:6px;font-family:var(--mono);font-size:9px;letter-spacing:.1em;
+/* ============ 顶部固定状态条（横跨整屏，不遮挡画面） ============ */
+.hud-fixed{position:fixed;top:0;left:0;right:0;z-index:62;min-height:46px;
+  display:flex;align-items:center;gap:18px;padding:5px 16px;
+  background:linear-gradient(180deg,rgba(10,15,19,.97),rgba(7,11,15,.93));
+  border-bottom:1px solid var(--line);
+  -webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);pointer-events:none}
+.hf-left{flex:none;display:flex;flex-direction:column;gap:1px}
+.hf-day{font-family:var(--mono);font-size:9px;letter-spacing:.12em;color:var(--ink3);white-space:nowrap}
+.hf-clock{font-family:var(--mono);font-size:30px;line-height:1;color:var(--ink);letter-spacing:.01em;
+  text-shadow:0 2px 12px rgba(0,0,0,.85);font-variant-numeric:tabular-nums;transition:color .3s var(--ease),text-shadow .3s var(--ease)}
+.hud-fixed.flowing .hf-clock{color:var(--ember);text-shadow:0 0 20px var(--ember-dim)}
+.hf-state{font-family:var(--mono);font-size:9px;letter-spacing:.08em;white-space:nowrap;
   padding:3px 8px;border:1px solid var(--frost);color:var(--frost);transition:all .3s var(--ease)}
 .hf-state.flow{border-color:var(--ember);color:var(--ember)}
 .hf-state.night{border-color:var(--ink4);color:var(--ink3)}
-.hf-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px 12px;margin-top:11px;padding-top:11px;border-top:1px solid var(--line2)}
-.hf-item .lbl{display:block;font-size:10px;letter-spacing:.08em;color:var(--ink4);line-height:1.3}
-.hf-item .val{display:block;font-family:var(--mono);font-size:15px;color:var(--ink);line-height:1.45;font-variant-numeric:tabular-nums}
+.hf-grid{display:flex;align-items:center;gap:0;flex:1;min-width:0}
+.hf-item{flex:1;min-width:0;text-align:center;padding:0 8px;border-left:1px solid var(--line2)}
+.hf-item .lbl{display:block;font-size:9px;letter-spacing:.06em;color:var(--ink4);line-height:1.2;white-space:nowrap}
+.hf-item .val{display:block;font-family:var(--mono);font-size:13px;color:var(--ink);line-height:1.4;font-variant-numeric:tabular-nums;white-space:nowrap}
 .hf-item .val.warn{color:var(--frost)}.hf-item .val.crit{color:#8fb4cd}
 .hf-item .val.frz{color:#6f9cbd}.hf-item .val.ice{color:#a9c6da}
 .hf-item .val.warm{color:var(--ember)}.hf-item .val.cold{color:var(--frost)}
-.hf-item .mini{height:3px;background:var(--line2);margin-top:2px;overflow:hidden}
-.hf-item .mini i{display:block;height:100%;background:var(--ink);transition:width var(--t) var(--ease),background var(--t) var(--ease)}
-.hf-item .mini i.frz{background:#6f9cbd}.hf-item .mini i.ice{background:#a9c6da}
-.hf-item .mini i.warm{background:var(--ember)}.hf-item .mini i.crit{background:#8fb4cd}
-.hf-note{font-size:10px;color:var(--ink4);line-height:1.5;margin-top:9px;padding-top:8px;border-top:1px solid var(--line2);font-family:var(--serif)}
-.hf-note b{font-weight:400;color:var(--frost)}
+.hf-note{display:none}
+body{padding-top:48px}
 
 /* ============ 时间流逝：毛玻璃遮罩 + 进度条 ============ */
 .timeveil{position:fixed;inset:0;z-index:45;display:none;
@@ -195,7 +193,9 @@ body.warm .stage::after{opacity:.1}
 .opt .cost{font-family:var(--mono);font-size:9px;color:var(--ember);letter-spacing:.04em;margin-left:6px;white-space:nowrap}
 .opt .hint{font-family:var(--mono);font-size:9px;color:var(--ink4);display:block;margin-top:3px}
 .opt:disabled{opacity:.3;cursor:not-allowed}
-.opt.danger:hover:not(:disabled){border-color:var(--frost)}
+.opt.danger{border-left:2px solid #b4553f;background:linear-gradient(160deg,rgba(60,26,22,.5),rgba(14,10,10,.7))}
+.opt.danger .verb{color:#d9705a}
+.opt.danger:hover:not(:disabled){border-color:#d9705a;background:linear-gradient(160deg,rgba(78,32,26,.6),rgba(18,12,12,.8))}
 
 .placeGrid{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin-top:16px}
 .placeCard{border:1px solid var(--line);border-top-color:rgba(255,255,255,.07);
@@ -298,8 +298,11 @@ body.warm .stage::after{opacity:.1}
 .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
 
 @media(max-width:640px){
-  .hud-fixed{top:52px;left:8px;width:200px;padding:10px 11px}
-  .hf-clock{font-size:31px}.hf-item .val{font-size:13px}.hf-grid{gap:6px 9px;margin-top:9px;padding-top:9px}
+  body{padding-top:40px}
+  .hud-fixed{gap:9px;padding:5px 10px;min-height:40px;flex-wrap:wrap}
+  .hf-clock{font-size:23px}.hf-day{font-size:8px}.hf-state{font-size:8px;padding:2px 6px}
+  .hf-grid{flex-basis:100%;order:3}
+  .hf-item{padding:0 4px}.hf-item .lbl{font-size:8px}.hf-item .val{font-size:11px}
   .progbox{top:46%;padding:18px}.pg-name{font-size:16px}.pg-foot{font-size:9px}
   .topbar{padding:12px 14px}.main{padding:0 14px 60px}
   .stage{height:300px}.stage-caption{padding:18px 16px}
@@ -408,6 +411,7 @@ function ambientTemp(){
   return outdoorTemp()+14;                                      // 室内无火仍比室外高一点
 }
 function absHour(s){return (s.day-1)*24+s.hour}                 // 连续小时，方便跨日插值
+function fmtH(v){return (Math.round(v*10)/10).toString()}                 // 小时数：最多保留一位小数
 function easeIO(t){return t<.5?2*t*t:1-Math.pow(-2*t+2,2)/2}
 var Display=null;                                               // 动画期间覆盖显示的快照
 
@@ -535,6 +539,14 @@ function hungerSideEffect(){
     if(roll('growl_'+S.timeLog.length)<55){sfx('breath',{v:.5,rate:.6});AUDIO.growl();toast('肚子不合时宜地叫了一声。')}
   }
 }
+/* 极端状态：冻僵 / 鸠形鹄面 时，每一步操作都要付出健康代价 */
+function extremeDrain(){
+  var f=feelBand(S.T).id==='frozen',h=satietyBand(S.S).id==='haggard',loss=(f?3:0)+(h?3:0);
+  if(!loss)return;
+  dH(-loss);if(S.H<=0)S.H=1;
+  dM(-1);
+  toast((h?'饿得眼前发黑':'冻得浑身发僵')+'，每动一下都在耗掉身子。健康 −'+loss+'。');
+}
 /* 远行 / 重体力：鸠形鹄面时禁用 */
 function tooWeak(){return satietyBand(S.S).id==='haggard'}
 
@@ -558,7 +570,7 @@ function playTimeFlow(from,to,hours,label,done){
   if(feelBand(S.T).timeMul<1)cause.push('暖和 · 更快');
   if(feelBand(S.T).timeMul>1)cause.push('太冷 · 更慢');
   document.getElementById('pgName').textContent=label;
-  document.getElementById('pgHours').textContent='耗时 '+hours+' 小时'+(cause.length?' · '+cause.join('/'):'');
+  document.getElementById('pgHours').textContent='耗时 '+fmtH(hours)+' 小时'+(cause.length?' · '+cause.join('/'):'');
   veil.classList.add('show');hud.classList.add('flowing');
   var reduce=window.matchMedia&&window.matchMedia('(prefers-reduced-motion:reduce)').matches;
   var dur=reduce?60:clamp(700+hours*500,1000,3500);
@@ -640,15 +652,16 @@ function renderHUD(){
     return'<div class="hf-item"><span class="lbl">'+lbl+'</span><span class="val '+band.cls+'">'+band.name+'</span>'+
       (pct!=null?'<div class="mini"><i class="'+band.cls+'" style="width:'+clamp(pct,0,100)+'%"></i></div>':'')+'</div>'}
   document.getElementById('hudFixed').innerHTML=
-    '<div class="hf-day">DAY '+String(day).padStart(2,'0')+' · 室内 '+ambT+'°C</div>'+
-    '<div class="hf-clock">'+hh+'</div>'+state+
+    '<div class="hf-left">'+
+      '<div class="hf-day">DAY '+String(day).padStart(2,'0')+' · 室内 '+ambT+'°C</div>'+
+      '<div class="hf-clock">'+hh+'</div>'+
+    '</div>'+state+
     '<div class="hf-grid">'+
       it('健康',hb,H/Hmax*100)+it('心情',mb,M)+
       it('体感温度',fb,T)+it('饱腹',sb,full)+
       it('环境温度',{name:ambT+'°C',cls:'',desc:''},null)+
       it('室外温度',{name:outT+'°C',cls:'cold',desc:''},null)+
-    '</div>'+
-    '<div class="hf-note"><b>'+fb.name+'</b> · '+sb.desc+'</div>';
+    '</div>';
   document.getElementById('brandSub').innerHTML='BELOW ZERO · DAY '+String(day).padStart(2,'0')+' · <b>'+hh+'</b>';
   renderRes();
 }
@@ -658,7 +671,7 @@ function opt(n,verb,text,fn,dis,hint,cost,cls){
   return'<button class="opt '+(cls||'')+'" '+(dis?'disabled':'')+' data-opt="'+n+'"><span class="num">'+n+'</span><span class="verb">'+verb+'</span><span>'+text+(cost?'<span class="cost">'+cost+'</span>':'')+'</span></button>'
 }
 function bind(opts){opts.forEach(function(o){var b=document.querySelector('[data-opt="'+o.n+'"]');
-  if(b&&!o.dis)b.onclick=function(){AUDIO.sfx('ui-click',{v:.4});o.fn()}})}
+  if(b&&!o.dis)b.onclick=function(){AUDIO.sfx('ui-click',{v:.4});extremeDrain();o.fn()}})}
 function toast(m){var t=document.getElementById('toast');t.textContent=m;t.classList.add('show');clearTimeout(t._t);t._t=setTimeout(function(){t.classList.remove('show')},2800)}
 function sfx(n,o){AUDIO.sfx(n,o)}
 function talentLine(type,text){return type?'<div class="talent"><span class="who">'+PROF[S.prof].name+' · '+type+'</span>'+text+'</div>':''}
@@ -666,7 +679,7 @@ function costNote(base){var m=actionCost();
   return m<1?'（状态好，更快）':m>1?'（状态差，更慢）':''}
 function timeLine(){if(!S.timeLog.length)return'';
   var last=S.timeLog[S.timeLog.length-1];
-  return'<div class="risk" style="border-color:var(--ember)"><div class="lbl">时间流水</div><div class="txt" style="font-family:var(--mono);font-size:12px">最近一次：'+last.label+' · 花去 '+last.h+' 小时 · 体温 '+(last.dT>=0?'+':'')+last.dT+'</div></div>'
+  return'<div class="risk" style="border-color:var(--ember)"><div class="lbl">时间流水</div><div class="txt" style="font-family:var(--mono);font-size:12px">最近一次：'+last.label+' · 花去 '+fmtH(last.h)+' 小时 · 体温 '+(last.dT>=0?'+':'')+last.dT+'</div></div>'
 }
 
 /* ---------- 心情 → 对话门槛 ----------
@@ -734,7 +747,8 @@ NODES.hub=function(){
     fn:function(){withTimeFlow(1,'warm','医生 · 处置伤口',function(){
       chg('med',-1,'避难所 · 自我处置');dH(30);dM(4);S.flags.undressed=true;
     },function(){sfx('page-turn',{v:.4});toast('伤口处理妥当，血色回来了不少。');go('hub')})}});
-  if(S.demoDone)os.push({n:7,verb:'收尾',text:'这一日到此为止。',hint:'查看本局结果',cost:'0 小时',fn:function(){go('ending')}});
+  if(S.demoDone)os.push({n:7,verb:'放弃挣扎',text:'我不想再撑下去了。',cls:'danger',cost:'0 小时',fn:function(){
+    if(window.confirm('放弃挣扎意味着结束这一局。\n\n本次游戏将就此结束，你会看到最终结局。确定要放下吗？'))go('ending')}});
   panel('<p class="narr">屋外白茫茫一片。屋里只有炉子的余温、一张薄床，和堆在角落的几样家什。'+(!S.flags.warmer?'手指还是僵的。':'')+'</p>'+
     (S.demoDone?'<p class="narr sub">昨夜过去了。今天比昨天更冷一点，出门前想清楚。</p>':'')+
     '<div class="facs">'+fhtml+'</div>'+
@@ -790,8 +804,8 @@ NODES.map=function(){
     '<div class="maplegend">○ 可探索 <i class="e"></i> 认识的人 · 据点随关系显露</div>';
   panel(tip+'<div class="opts"><button class="opt" data-opt="9"><span class="num">9</span><span class="verb">返回</span><span>我再想想，先不出去。</span></button></div>');
   document.querySelectorAll('[data-place]').forEach(function(b){if(b.disabled)return;b.onclick=function(){
-    AUDIO.sfx('snow-step');var k=b.getAttribute('data-place');goOut(k,function(){go(PLACE[k].node||k)})}});
-  document.querySelector('[data-opt="9"]').onclick=function(){go('hub')};
+    AUDIO.sfx('snow-step');extremeDrain();var k=b.getAttribute('data-place');goOut(k,function(){go(PLACE[k].node||k)})}});
+  document.querySelector('[data-opt="9"]').onclick=function(){extremeDrain();go('hub')};
 };
 
 /* —— 探索：废弃汽车 + 犬战斗 —— */
@@ -1030,7 +1044,7 @@ NODES.night=function(){
         S.visited={mall:false,clinic:false,school:false,factory:false,hideout:false,car:false,wall:false,gate:false,zhou:false,lan:false};dT(-5);dM(-6);S.fireLit=false;
       },function(){doRaid(rr,raidChance,false);go('wording')})}}
   ];
-  panel('<p class="narr">风开始敲窗户。今天我走了 '+S.timeLog.reduce(function(a,b){return a+b.h},0)+' 小时，天上早没有太阳了。</p>'+
+  panel('<p class="narr">风开始敲窗户。这一局我走了 '+fmtH(S.timeLog.reduce(function(a,b){return a+b.h},0))+' 小时，天上早没有太阳了。</p>'+
     '<div class="risk"><div class="lbl">夜里 · 表情 + 语气</div><div class="txt">窗外那道影子贴着墙挪，脚步轻得像怕吵醒谁；停了一下，有人低低地笑了一声——不是冲我，是冲门里的灯。</div></div>'+
     '<div class="opts">'+os.map(function(o){return opt(o.n,o.verb,o.text,o.fn,o.dis,o.hint,o.cost)}).join('')+'</div>');bind(os);
 };
@@ -1065,7 +1079,7 @@ NODES.settle=function(){
   var resRows='',di=0;gains.concat(losses).forEach(function(x){var cls=x[1][0]==='+'?'gain':'loss';
     resRows+='<div class="srow" style="animation-delay:'+(di++*130)+'ms"><span class="k">'+x[0]+'</span><span class="v '+cls+'">'+x[1]+'<span class="src" data-src="'+x[2]+'">↗</span></span></div>'});
   if(!resRows)resRows='<div class="srow"><span class="k">今天，什么也没发生。我把这句写下了。</span></div>';
-  var timeRows=S.timeLog.map(function(x,i){return'<div class="srow" style="animation-delay:'+(200+i*90)+'ms"><span class="k">'+x.label+'</span><span class="v" style="font-family:var(--serif);font-size:12px">花去 '+x.h+' 小时 · 体感'+(x.dT<0?'更冷':x.dT>0?'回暖':'未变')+'</span></div>'}).join('');
+  var timeRows=S.timeLog.map(function(x,i){return'<div class="srow" style="animation-delay:'+(200+i*90)+'ms"><span class="k">'+x.label+'</span><span class="v" style="font-family:var(--serif);font-size:12px">花去 '+fmtH(x.h)+' 小时 · 体感'+(x.dT<0?'更冷':x.dT>0?'回暖':'未变')+'</span></div>'}).join('');
   var people='';
   if(S.rel.zhou!==0||S.echoes.some(function(e){return e.who==='老周'}))people+='<div class="srow"><span class="k">老周</span><span class="v" style="font-family:var(--serif);font-size:13px">'+tone('zhou')+'</span></div>';
   if(!S.flags.chenDead&&S.visited.gate)people+='<div class="srow"><span class="k">陈九</span><span class="v" style="font-family:var(--serif);font-size:13px">'+tone('chen')+'</span></div>';
@@ -1107,7 +1121,7 @@ NODES.ending=function(){
   else{title='又一个清晨';body='天亮了。我还活着，但没人主动跟我说话。<br>风里有股铁锈味，我得在冷下来之前做决定。'}
   var stats='健康'+healthBand(S.H,S.flags.injured).name+' · 心情'+moodBand(S.M).name+' · 体感'+feelBand(S.T).name+' · 饱腹'+satietyBand(S.S).name+'<br>'+
     '老周（'+band(S.rel.zhou)+'） · 小满（'+band(S.rel.man)+'） · 陈九（'+band(S.rel.chen)+'） · 阿岚（'+band(S.rel.lan)+'）<br>'+
-    '今天花去 '+S.timeLog.reduce(function(a,b){return a+b.h},0)+' 小时 · 措辞：'+S.diaryWording+' · 职业：'+PROF[S.prof].name;
+    '本次游戏共花去 '+fmtH(S.timeLog.reduce(function(a,b){return a+b.h},0))+' 小时 · 措辞：'+S.diaryWording+' · 职业：'+PROF[S.prof].name;
   panel('<p class="narr">'+body+'</p><div class="risk"><div class="lbl">本局状态</div><div class="txt" style="font-family:var(--mono);font-size:12px;line-height:2">'+stats+'</div></div>'+
     '<div class="opts"><button class="opt" data-opt="1"><span class="num">1</span><span class="verb">重开</span><span>换一个职业，或同一步走另一条路。</span></button></div>');
   document.querySelector('[data-opt="1"]').onclick=function(){newGame()};
