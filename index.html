@@ -258,7 +258,53 @@ body.warm .stage::after{opacity:.1}
 .fac .fl{font-family:var(--mono);font-size:9px;color:var(--ink4);margin-top:4px;line-height:1.5}
 
 /* 立体选项卡片 */
-.opts{margin-top:18px;display:flex;flex-direction:column;gap:8px}
+/* ========== 回合制战斗面板（v2.13）==========
+   第三种质感：结霜玻璃仪表 / 旧纸日记 / 炭笔白描战斗。
+   不复用 .opts / .opt() / bind()，独立覆盖层，独立结构。 */
+#combat{position:fixed;inset:0;z-index:58;display:none;overflow-y:auto;
+  background:radial-gradient(ellipse at 50% 30%,rgba(30,38,48,.5),transparent 60%),#08090a;
+  padding:56px 20px 40px;animation:cbIn .16s ease-out}
+#combat.show{display:block}
+@keyframes cbIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.cb-wrap{max-width:680px;margin:0 auto}
+.cb-head{display:flex;align-items:baseline;justify-content:space-between;gap:14px;
+  padding-bottom:10px;border-bottom:1px solid rgba(232,228,220,.22);
+  border-bottom-style:dashed;margin-bottom:16px}
+.cb-title{font-family:var(--serif);font-size:16px;letter-spacing:.14em;color:var(--ink)}
+.cb-round{font-family:var(--mono);font-size:10px;letter-spacing:.12em;color:var(--frost)}
+.cb-log{max-height:38vh;overflow-y:auto;margin-bottom:14px;
+  font-family:var(--serif);font-size:14.5px;line-height:1.95;color:var(--ink2)}
+.cb-log .ln{padding:2px 0;animation:cbIn .16s ease-out}
+.cb-log .ln.me{color:var(--ink)}
+.cb-log .ln.foe{color:#9fb3c4}
+.cb-log .ln.sys{color:var(--ember);font-size:13px}
+.cb-cue{border-top:1px solid rgba(232,228,220,.14);border-bottom:1px solid rgba(232,228,220,.14);
+  padding:9px 2px;margin-bottom:16px;font-family:var(--serif);font-size:13.5px;
+  line-height:1.8;color:var(--ink3);font-style:italic}
+.cb-bars{display:flex;gap:18px;margin-bottom:16px;flex-wrap:wrap}
+.cb-bar{flex:1;min-width:180px}
+.cb-bar .bt{font-family:var(--mono);font-size:9.5px;letter-spacing:.1em;color:var(--ink4);
+  display:flex;justify-content:space-between;margin-bottom:5px}
+.cb-bar .bt .st{color:var(--ink3)}
+.cb-bar .bt .st.mid{color:#d8a95f}.cb-bar .bt .st.low{color:#c07b6a}
+.cb-track{height:3px;background:rgba(232,228,220,.13);position:relative;overflow:hidden}
+.cb-track i{position:absolute;left:0;top:0;bottom:0;background:var(--ink3);transition:width .4s var(--ease)}
+.cb-track.foe i{background:#8a6a5c}
+.cb-track.foe i.mid{background:#a8813f}.cb-track.foe i.low{background:#8fb4cd}
+.cb-track.self i{background:var(--frost)}
+.cb-acts{display:flex;flex-direction:column;gap:7px}
+.cb-act{display:flex;align-items:flex-start;gap:12px;width:100%;text-align:left;cursor:pointer;
+  background:transparent;border:1px solid rgba(232,228,220,.26);padding:11px 14px;
+  font-family:var(--serif);font-size:14px;color:var(--ink);line-height:1.6;
+  transition:border-color .25s var(--ease),background .25s var(--ease),transform .25s var(--ease)}
+.cb-act:hover:not(:disabled){border-color:rgba(232,228,220,.62);background:rgba(232,228,220,.045);transform:translateX(3px)}
+.cb-act:disabled{opacity:.36;cursor:not-allowed}
+.cb-act .k{font-family:var(--mono);font-size:10px;color:var(--frost);flex:none;padding-top:3px;min-width:14px}
+.cb-act .t{flex:1}
+.cb-act .n{font-family:var(--mono);font-size:9.5px;color:var(--ink4);display:block;margin-top:3px;letter-spacing:.03em}
+.cb-act .n.warn{color:var(--ember)}
+.cb-foot{margin-top:16px;font-family:var(--mono);font-size:9.5px;color:var(--ink4);letter-spacing:.06em;text-align:center}
+@media (prefers-reduced-motion:reduce){#combat,#combat *{animation:none!important;transition:none!important}}
 .opt{display:flex;align-items:flex-start;gap:13px;width:100%;text-align:left;
   background:linear-gradient(155deg,rgba(26,34,40,.96),rgba(14,20,24,.98));border:1px solid var(--line);
   border-top-color:rgba(255,255,255,.07);padding:13px 15px;cursor:pointer;color:var(--ink2);
@@ -430,6 +476,7 @@ body.warm .stage::after{opacity:.1}
 </div>
 
 <div id="settle"></div>
+<div id="combat"></div>
 <div class="toast" id="toast"></div>
 
 <script>
@@ -511,12 +558,30 @@ function clamp(v,a,b){return Math.max(a,Math.min(b,v))}
 function clockStr(h){var hh=Math.floor(h),mm=Math.round((h-hh)*60);if(mm===60){hh++;mm=0}return String(hh).padStart(2,'0')+':'+String(mm).padStart(2,'0')}
 
 /* ---------- 温度 / 仪表快照（供动画插值） ---------- */
-function outdoorTemp(){return -38-(S.day-1)*1}                 // 室外逐日更冷：每天再降 1°C
+/* 昼夜温度曲线（v2.13 系统 G）：
+   18:00 黄昏起持续下降 → 06:00 日出时到达最低点 → 06:00–10:00 逐渐回升到当日基准 → 白天维持基准。
+   基准本身逐日 −1°C。曲线连续无跳变。 */
+var DUSK_HOUR=18, DAWN_HOUR=6, DAWN_END=10, NIGHT_DROP=12, TEMP_LIFE_DANGER=-47;
+function dayBaseTemp(day){return -38-(day-1)*1}                // 当日基准温度
+function outdoorTempAt(day,hour){
+  var base=dayBaseTemp(day);
+  if(hour>=DUSK_HOUR)                                        // 18:00 → 24:00 下降 60%
+    return base-NIGHT_DROP*0.6*((hour-DUSK_HOUR)/6);
+  if(hour<DAWN_HOUR)                                         // 00:00 → 06:00 继续下降到最低点
+    return base-NIGHT_DROP*(0.6+0.4*(hour/DAWN_HOUR));
+  if(hour<DAWN_END){                                         // 06:00 → 10:00 日出后逐渐回升
+    var t=(hour-DAWN_HOUR)/(DAWN_END-DAWN_HOUR);
+    return base-NIGHT_DROP*(1-t);
+  }
+  return base;                                                // 白天维持基准
+}
+function outdoorTemp(){return outdoorTempAt(S.day,S.hour)}      // 室外温度：随昼夜变化
 function ambientTemp(){
   if(S.flow)return outdoorTemp();                               // 户外 = 室外
   if(S.fireLit)return S.fac.stove>0?14:7;                       // 室内有火
   return outdoorTemp()+14;                                      // 室内无火仍比室外高一点
 }
+function dangerousNight(){return !!S.loc&&outdoorTemp()<=TEMP_LIFE_DANGER}
 function absHour(s){return (s.day-1)*24+s.hour}                 // 连续小时，方便跨日插值
 function fmtH(v){return (Math.round(v*10)/10).toString()}                 // 小时数：最多保留一位小数
 function easeIO(t){return t<.5?2*t*t:1-Math.pow(-2*t+2,2)/2}
@@ -539,6 +604,16 @@ var ENV={
 };
 function envCfg(env){return ENV[env]||ENV.warm}
 var HEAT_RATE=2.2;                                              // 挨着热源时，体感每小时回升多少
+/* —— v2.13 系统常量 —— */
+var FUEL_BURN_H=5.0;          // 1 份燃料烧几小时（一天取暖约需 3.6 份，砍柴 4 木材略有余量）
+var FUEL_AWAY_RATE=0.5;      // 外出期间炉火压着的消耗速率（倍）
+var LAG_COEF=0.8;            // 伤势迟滞系数：回程 = 基础 × (1 + lag × 0.8)
+var CHOP_TIME=1.5;           // 徒手砍柴耗时（小时）
+var CHOP_TIME_SAW=0.6;       // 电锯砍柴耗时
+var CHOP_TIME_MECH=1.25;     // 机械师砍柴耗时
+var COMBAT_TURN_H=0.25;      // 每回合消耗时间（小时）
+var FIRE_LIGHT_H=0.5;        // 生火耗时
+var FIRE_FEED_H=0.2;         // 添柴耗时（这 0.2 小时本身也在烧）
 
 /* ========== 属性分档：内部数值 → 定性描述（玩家看不到数字） ==========
    设计原则：角色属性只给"体感词 + 颜色 + 后果"，数值仅存在于内部逻辑。
@@ -576,6 +651,17 @@ function actionCost(){
   var m=satietyBand(S.S).timeMul*feelBand(S.T).timeMul;
   return Math.round(m*10)/10;
 }
+/* ---------- 迟滞度（v2.13 系统 C）：伤势与状态合成的 0–1 量 ----------
+   旅行耗时 = 基础耗时 × (1 + lag × 0.8)；其他动作仍走 actionCost()。
+   两者互斥，不叠加——避免同一项状态被计两次。 */
+function wound(){return clamp(0.6*(1-(S.Hmax?S.H/S.Hmax:1))+0.4*(S.flags.injured?1:0),0,1)}
+function stateLag(){return clamp((actionCost()-1)/1.05,0,1)}
+function lag(){return clamp(0.65*wound()+0.35*stateLag(),0,1)}
+/* 实际回程小时数：基础回程 × (1 + lag × 0.8)，保留一位小数 */
+function backHours(loc){
+  var base=PLACE[loc]?PLACE[loc].back:0.5;
+  return Math.round(base*(1+lag()*LAG_COEF)*10)/10;
+}
 function dM(v){S.M=clamp(S.M+v,0,100)}
 function snap(){return{day:S.day,abs:absHour(S),T:S.T,H:S.H,Hmax:S.Hmax,S:S.S,M:S.M,
   flow:S.flow,out:outdoorTemp(),amb:ambientTemp(),inj:S.flags.injured}}
@@ -606,17 +692,29 @@ var FAC={
   bench:{name:'工具台',need:{part:2,tool:1},off:'没有台子，拆下来的东西只能堆在地上。',on:'工具台立起来了，拆解更顺手。'}
 };
 var PLACE={
-  mall:{name:'商场',hours:2,desc:'卷帘门塌了半边，货架还立着。',img:'mall.png',node:'mall'},
-  clinic:{name:'医院',hours:2,desc:'十字标志下面，药柜倒在地上。有人来过，但没搬干净。',img:'clinic.png',node:'clinic'},
-  school:{name:'学校',hours:2,desc:'教室结了霜。课桌翻着，储物柜里也许还有东西。',img:'school.png',node:'school'},
-  factory:{name:'工厂',hours:3,desc:'两根烟囱不再冒烟。工作台上也许还留着工具。',img:'factory.png',node:'factory'},
-  hideout:{name:'藏身点',hours:1,desc:'民房群里只有一扇窗透着微光。这里也许能临时歇脚。',img:'shelter-cold.png',node:'hideout'},
-  car:{name:'废弃汽车',hours:2,desc:'侧翻的车半埋在雪里，后备箱蒙着白。旁边灌木里有东西在动。',img:'car.png',node:'car'},
-  wall:{name:'背风墙根',hours:1,desc:'矮墙根缩着一个人。走近能看见他右手一直揣在怀里。',img:'wall.png',node:'wall'},
-  gate:{name:'铁门旧楼',hours:3,desc:'楼道的铁门半掩，门后有人守着。',img:'gate.png',need:'asked',node:'gate'},
-  zhou:{name:'老周住处',hours:1,desc:'他指过一次路。那扇门后面，是他藏东西的地方。',img:'shelter-warm.png',node:'zhou'},
-  lan:{name:'阿岚据点',hours:2,desc:'她点头时朝街角偏了一下下巴。那意思是：你可以来。',img:'shelter-cold.png',node:'lan'}
+  car:{name:'废弃汽车',out:0.5,back:1.0,dist:0,desc:'侧翻的车半埋在雪里，后备箱蒙着白。旁边灌木里有东西在动。',img:'car.png',node:'car'},
+  wall:{name:'背风墙根',out:0.5,back:0.5,dist:0,desc:'矮墙根缩着一个人。走近能看见他右手一直揣在怀里。',img:'wall.png',node:'wall'},
+  hideout:{name:'藏身点',out:0.5,back:0.5,dist:0,desc:'民房群里只有一扇窗透着微光。这里也许能临时歇脚。',img:'shelter-cold.png',node:'hideout'},
+  zhou:{name:'老周住处',out:0.5,back:0.5,dist:0,desc:'他指过一次路。那扇门后面，是他藏东西的地方。',img:'shelter-warm.png',node:'zhou'},
+  mall:{name:'商场',out:1.0,back:1.0,dist:1,desc:'卷帘门塌了半边，货架还立着。',img:'mall.png',node:'mall'},
+  lan:{name:'阿岚据点',out:1.0,back:1.0,dist:1,desc:'她点头时朝街角偏了一下下巴。那意思是：你可以来。',img:'shelter-cold.png',node:'lan'},
+  clinic:{name:'医院',out:1.0,back:1.0,dist:1,desc:'十字标志下面，药柜倒在地上。有人来过，但没搬干净。',img:'clinic.png',node:'clinic'},
+  school:{name:'学校',out:1.0,back:1.0,dist:1,desc:'教室结了霜。课桌翻着，储物柜里也许还有东西。',img:'school.png',node:'school'},
+  factory:{name:'工厂',out:1.5,back:1.5,dist:2,desc:'两根烟囱不再冒烟。工作台上也许还留着工具。',img:'factory.png',node:'factory'},
+  forest:{name:'林线',out:1.5,back:1.5,dist:2,harvest:'wood',img:'forest.png',node:'forest',
+    desc:'镇子边缘那片没被雪埋住的针叶林。树还在站着，站着不动，也不暖和。'},
+  gate:{name:'铁门旧楼',out:2.0,back:2.0,dist:3,desc:'楼道的铁门半掩，门后有人守着。',img:'gate.png',need:'asked',node:'gate'}
 };
+/* 地点间行军耗时：按距离档位差（0.5 + 0.5×差），同档但实际远的走覆盖表 */
+var TRAVEL_OVERRIDE={'forest|factory':1.0,'factory|forest':1.0,'forest|gate':1.5,'gate|forest':1.5,'gate|clinic':1.5,'clinic|gate':1.5};
+function travel(A,B){
+  if(!A)return PLACE[B].out;
+  var pa=PLACE[A],pb=PLACE[B];
+  if(!pa||!pb)return pb?pb.out:0.5;
+  var k=A+'|'+B;
+  if(TRAVEL_OVERRIDE[k])return TRAVEL_OVERRIDE[k];
+  return Math.max(0.5,Math.round((0.5+0.5*Math.abs(pa.dist-pb.dist))*10)/10);
+}
 
 /* ---------- 背包与物品 ----------
    背包存一切可携带的东西：食材（raw）、做好的成品（roast）、草药、抗生素、皮革针线。
@@ -636,11 +734,55 @@ var ITEMS={                                      // 所有可携带物品
     note:'一个时辰一回 · 三回封顶'},
   leather:{name:'皮革针线',kind:'mat',
     desc:'从废弃工坊拆下来的皮条和一卷线。缝进背带，包就能撑开些。',
-    note:'缝一次 · 容量 +'+BAG_CAP_STEP+' 格'}
+    note:'缝一次 · 容量 +'+BAG_CAP_STEP+' 格'},
+  wood:{name:'木材',kind:'mat',
+    desc:'从林线砍下来的干枝，断口还是浅色的。抱着一捆走在雪里，手会麻。',
+    note:'劈一次 · 换 1 份燃料'},
+  scrap:{name:'废料',kind:'mat',
+    desc:'从废弃机器上拆下的边角料，卷成筒塞进口袋。',
+    note:'造子弹 · 2 份 + 1 零件 = 4 发'},
+  gunparts:{name:'枪械零件',kind:'mat',
+    desc:'几块被磨得发亮的金属件，和一截弹簧。看得出是从哪把枪上拆下来的。',
+    note:'造土制手枪 · 3 份 + 4 木材 + 2 零件'},
+  ammo:{name:'子弹',kind:'ammo',
+    desc:'几发用旧弹壳压出来的子弹。沉甸甸的，一共就这么几颗。',
+    note:'开一枪少一颗'},
+  crowbar:{name:'撬棍',kind:'tool',dur:24,
+    desc:'一根一尺半长的铁棍，一头是扁的。撬东西快，砸东西也顺手。',
+    note:'搜刮提速 · 会磨损'},
+  chainsaw:{name:'电锯',kind:'tool',charge:8,
+    desc:'油锯的锯身，电池是后来自己接的。满电的时候，它能咬断一棵树。',
+    note:'砍柴提速 · 会耗电'},
+  battery:{name:'电池',kind:'mat',
+    desc:'一只还能读出电压的旧电池。电锯啃得动它，但也就几下的事。',
+    note:'装上 +3 电量'},
+  pistol:{name:'土制手枪',kind:'gun',
+    desc:'用零件和木料凑出来的家伙。枪管是铁皮卷的，打出去的响动比预想的大。',
+    note:'两三天才能攒齐 · 打一发少一发'},
+  rustypistol:{name:'锈手枪',kind:'gun',
+    desc:'不知道谁落下的老枪，锈得发红，但它还能响。',
+    note:'搜刮极稀有 · 打一发少一发'}
 };
-var RECIPES={                                    // 食谱表：demo 只开放烤肉，后续可继续加
-  roast:{name:'烤肉',out:'roast',need:{raw:1,fuel:1},hours:1,needFire:true,
-    desc:'我把肉架在炉子上，火不能大，慢慢翻。'}
+/* ---------- 武器表：命中 / 伤害 / 消耗 / 工具效果 ----------
+   冷兵器既是武器也是工具：撬棍加速搜刮（耗耐久），电锯加速砍柴（耗电量）。
+   电量或耐久耗尽后仍可当武器使用，但伤害与命中下降（降级路径，不留死道具）。 */
+var WEAPONS={
+  fist:{name:'赤手空拳',hit:45,dmg:4,var:.20},
+  crowbar:{name:'撬棍',hit:55,dmg:14,var:.20,durMax:24,tool:'loot',toolText:'搜刮提速',wornHit:45,wornDmg:8},
+  chainsaw:{name:'电锯',hit:40,dmg:22,var:.25,chargeMax:8,tool:'chop',toolText:'砍柴提速',wornHit:35,wornDmg:10},
+  baton:{name:'警棍',hit:60,dmg:10,var:.20},
+  pistol:{name:'土制手枪',hit:62,dmg:22,var:.15,ammo:1},
+  rustypistol:{name:'锈手枪',hit:70,dmg:30,var:.15,ammo:1}
+};
+var RECIPES={                                    // 制作表：cat=cook 烹饪 / cat=craft 制造
+  roast:{name:'烤肉',cat:'cook',out:'roast',need:{raw:1,fuel:1},hours:1,needFire:true,fireCost:1,
+    desc:'我把肉架在炉子上，火不能大，慢慢翻。'},
+  charcoal:{name:'劈柴',cat:'craft',out:'fuel',need:{wood:1},hours:0.5,outRes:1,
+    desc:'我把干枝劈成能塞进炉膛的段。手上全是木刺。'},
+  bullet:{name:'造子弹',cat:'craft',out:'ammo',need:{scrap:2,part:1},hours:1.5,outN:4,
+    desc:'我把废料敲成弹壳，压上一点火药——如果有的话。装进纸壳，用布条缠紧。'},
+  pistol:{name:'造土制手枪',cat:'craft',out:'pistol',need:{gunparts:3,wood:4,part:2},hours:4,needBench:true,
+    desc:'零件和木料在台上摊开。装好枪管，缠上布条当握把。这东西能用，但我知道它不结实。'}
 };
 function bagCount(){return S.bag.length}
 function bagCountOf(id){return S.bag.filter(function(x){return x===id}).length}
@@ -700,17 +842,49 @@ function medTick(fromAbs,toAbs){
   if(S.med.remain<=0){S.med=null;toast('药效过去了，身上的伤不再自己收口。');}
 }
 
-/* ---------- 状态 ---------- */
+/* ---------- 回合制战斗配置（v2.13 系统 E）---------- */
+var COMBAT={
+  dog:{name:'看家犬',hp:30,hit:50,dmg:[8,12],flee:70,
+    desc:'肋骨一撑一撑。它在等。',
+    ai:[['扑咬',60],['绕圈子',25],['后退',15]],
+    loot:[['raw',1,100],['leather',1,30]]},
+  chen:{name:'陈九',hp:60,hit:45,dmg:[16,22],flee:55,
+    desc:'斧头在手里。他不让路。',
+    ai:[['劈砍',50],['逼近',25],['咆哮',25]],
+    loot:[['part',1,100],['fuel',1,100],['ammo',2,100]]},
+  shadow:{name:'影子',hp:45,hit:40,dmg:[12,18],flee:65,
+    desc:'贴着墙挪，看不清脸。',
+    ai:[['扑上来',55],['贴墙',25],['撞门',20]],
+    loot:[]}
+};
+/* 场景环境行动：每个战斗场景 1–2 个 */
+var COMBAT_ENV={
+  dog:[{id:'fire',verb:'点火烧草',text:'我划燃一根火柴，朝它脚边的枯草扔过去。',cd:'燃料 −1',
+        effect:{foeHit:-25,dmg:8},cost:{fuel:1}},
+      {id:'cover',verb:'掀开后备箱盖挡身',text:'我把后盖掀起来，挡在身前。',
+        effect:{takeMul:.5},cd:'',cost:{}}],
+  chen:[{id:'axe',verb:'砸他的斧背',text:'我抡起撬棍，砸在他斧子的背面。',cd:'耐久 −1',
+        effect:{foeHit:-15,selfHit:10},cost:{dur:1}},
+      {id:'guard',verb:'把撬棍横在身前',text:'我横着铁棍，挡在胸口前面。',
+        effect:{takeMul:.6},cd:'',cost:{}}],
+  shadow:[{id:'block',verb:'把门缝堵上',text:'我把背抵住门板。',effect:{takeMul:.6},cd:'',cost:{}},
+      {id:'fire',verb:'把炉门掀开一线',text:'我掀开炉门，让火光照出去。',effect:{foeHit:-20},cd:'需要炉火在烧',cost:{}}]
+};
+/* 敌人状态词（不给数字，只给定性） */
+function foeBand(pct){return pct>60?{t:'它站得很稳',c:''}:(pct>30?{t:'它开始喘了',c:'mid'}:{t:'它撑不住了',c:'low'})}
+function selfBand(pct){return pct>60?{t:'我还撑得住',c:''}:(pct>30?{t:'我喘不上气了',c:'mid'}:{t:'我快站不住了',c:'low'})}
+
 var S=null;
 function newGame(){
   Display=null;_deadChecked=false;
   document.getElementById('timeveil').classList.remove('show');
   document.getElementById('hudFixed').classList.remove('flowing');
-  S={saveSeed:Math.floor(Math.random()*1e9),prof:null,day:1,hour:8,flow:false,fireLit:false,
+  S={saveSeed:Math.floor(Math.random()*1e9),prof:null,day:1,hour:8,flow:false,fireLit:false,fireLeft:0,loc:null,
     T:70,H:100,Hmax:100,S:60,M:55,res:{},bag:[],bagCap:BAG_CAP_MIN,med:null,medDay:0,medLog:[],looted:{},
     rel:{zhou:0,man:0,chen:-10,lan:0},act:0,dead:false,deadCause:'',
     fac:{stove:0,fence:0,bench:0},visited:{mall:false,clinic:false,school:false,factory:false,hideout:false,car:false,wall:false,gate:false,zhou:false,lan:false},
-    flags:{observed:false,asked:false,injured:false,loot:false,dogDead:false,beaten:false,chenDead:false,parleyOK:false,warmer:false},
+    gear:{dur:{},charge:{},ammo:0},
+    flags:{observed:false,asked:false,injured:false,loot:false,dogDead:false,beaten:false,chenDead:false,parleyOK:false,warmer:false,fuelFoundDay:-1,fuelTradeDay:-1,foodTradeDay:-1,forestCut:0},
     clues:[],echoes:[],events:[],diary:[],ledger:[],bagLog:[],log:[],timeLog:[],beat:0,demoDone:false,node:0};
   document.getElementById('settle').classList.remove('show');
   go('n0');
@@ -738,11 +912,20 @@ function advance(hours,env,label){
   var fromAbs=absHour(S),startHour=S.hour;
   var cfg=envCfg(env);
   S.hour+=hours;
-  /* —— 热源：屋里火还烧着才算数；推门出去，什么都带不走 ——
-     睡觉时炉子撑不到天亮（午夜熄火），所以只算到半夜的那段暖意。 */
+  /* —— 炉火燃烧（v2.13）：燃料是小时，火是剩余小时数 ——
+     屋里全速烧；出门把火压着，慢烧（0.5×）——出外的时长本身有燃料代价。
+     燃料烧尽 → 火自然熄灭，体感随即开始流失。 */
+  var fireBurn=0;
+  if(S.fireLeft>0){
+    if(env==='outdoor')fireBurn=hours*FUEL_AWAY_RATE;
+    else fireBurn=Math.min(hours,S.fireLeft);
+    S.fireLeft=Math.max(0,S.fireLeft-fireBurn);
+    S.fireLit=S.fireLeft>0;
+    if(S.fireLit===false&&env!=='outdoor')toast('炉膛里的火灭了。屋里只剩下冷。');
+  }
+  /* —— 热源：屋里火还烧着才算数；推门出去，什么都带不走 —— */
   var hasHeat=!!(S.fireLit&&env!=='outdoor');
-  var heatH=hasHeat?hours:0;
-  if(hasHeat&&env==='sleep')heatH=Math.max(0,Math.min(hours,24-startHour));
+  var heatH=hasHeat?Math.min(hours,Math.max(0,S.fireLeft+fireBurn)):0;
   var coldH=hours-heatH;
   var before=Math.round(S.T),prevT=S.T,prevS=S.S;
   /* 体感温度：身边有热源就逐步回升（最高满值），没有热源就自然流逝、逐渐下降 */
@@ -762,6 +945,10 @@ function advance(hours,env,label){
     var df=(d0+d1)/2;
     if(df>=0.05){S.act=(S.act||0)+1;if(roll('ero_hour_'+S.act)<Math.round(df*18))bleed+=1+Math.round(df*4)}
   }
+  /* 夜里在外：温度跌破生命危险线 → 侵蚀加剧 + 每小时冻伤一点 */
+  if(env==='outdoor'&&outdoorTemp()<=TEMP_LIFE_DANGER){
+    bleed=Math.round(bleed*1.5)+Math.ceil(hours);
+  }
   if(bleed>0){dH(-bleed);checkDead()}
   /* 心情：自然流逝——没有一件事能让它停住，只是快慢不同。
      炉火能把下坠的势头压慢一点，严寒和饥饿会让它掉得更快。 */
@@ -772,7 +959,8 @@ function advance(hours,env,label){
   dM(mDrift*hours);
   S.timeLog.push({label:label||'行动',h:hours,env:env,dT:Math.round(S.T)-before,
     dS:Math.round(prevS-S.S),dM:Math.round(cfg.m*hours)});
-  while(S.hour>=24){S.hour-=24;S.day++;S.fireLit=false}
+  /* 跨日：只推进日期，炉火不自动熄灭——燃料够就能睡过午夜继续取暖 */
+  while(S.hour>=24){S.hour-=24;S.day++}
   // 药品疗程：按流逝时间逐次结算回血（抗生素每半时 10 点，草药每时辰 10 点）
   medTick(fromAbs,absHour(S));
 }
@@ -882,7 +1070,11 @@ function dS(v){S.S=clamp(S.S+v,0,100)}
 var _deadChecked=false;
 function checkDead(){
   if(!S||_deadChecked)return false;
-  if(S.H<=0){_deadChecked=true;S.dead=true;S.deadCause='健康耗尽';go('ending');return true}
+  if(S.H<=0){
+    _deadChecked=true;S.dead=true;S.deadCause='健康耗尽';
+    if(S.combat){cbClose();S.combat=null}       /* 战斗中死亡：先收起战斗面板 */
+    go('ending');return true;
+  }
   return false;
 }
 function hurt(v,kind){dH(-v);dM(-6);if(S.H<=0){checkDead();return}if(kind!=='minor')injure();checkDead()}
@@ -921,7 +1113,12 @@ function renderRes(){
   if(!S.prof){document.getElementById('resbar').innerHTML='';document.getElementById('bagbar').innerHTML='';return}
   var r=S.res,items=[['燃料',r.fuel],['工具',r.tool],['零件',r.part]];
   if(r.notes)items.push(['笔记页',r.notes]);if(r.keepsake)items.push(['纪念物',r.keepsake]);if(r.baton)items.push(['警棍',r.baton]);
-  document.getElementById('resbar').innerHTML=items.map(function(x){var c=x[1]===0?'zero':x[1]<=1?'low':'';
+  /* 炉火：定性词 + 剩余小时（耗时与资源计数本来就是数字，不违反定性铁律） */
+  var fireTxt=S.fireLeft>=3?'旺':(S.fireLeft>0?'将熄':'已熄');
+  var fireCls=S.fireLeft>=3?'ember':(S.fireLeft>0?'low':'zero');
+  document.getElementById('resbar').innerHTML=
+    '<div class="res '+fireCls+'">炉火 <b>'+fireTxt+'</b></div>'+
+    items.map(function(x){var c=x[1]===0?'zero':x[1]<=1?'low':'';
     if(x[0]==='燃料'&&x[1]>0)c+=' ember';return'<div class="res '+c+'">'+x[0]+' <b>'+x[1]+'</b></div>'}).join('');
   renderBag();
 }
@@ -1240,12 +1437,53 @@ function moodCue(){
     '<div class="txt">我说不出那些软话。喉咙像被冻住，只剩下最难听的字往上涌。</div>'+
     '</div>';
 }
-/* ---------- 探索往返 ---------- */
-function goOut(loc,done){var p=PLACE[loc];
-  withTimeFlow(p.hours,'outdoor','出门往返 · '+p.name,function(){
-    S.flow=true;S.visited[loc]=true;                    // 动画里环境温度由室内平滑降到室外
-  },function(){sfx('snow-step');if(done)done()})}
-function backHome(msg){S.flow=false;if(msg)toast(msg+' · 回到避难所，时间不再自动流逝。');sfx('snow-step',{v:.4});go('hub')}
+/* ---------- 探索往返（v2.13：去程与回程分离，回程吃伤势迟滞） ----------
+   travelOut  只扣去程 → 进入地点
+   returnHome  只扣回程（含 lag）→ 回避难所
+   endExplore 进入收束面板 field（玩家自选去向，不再被强制送回家） */
+function travelOut(loc){
+  var p=PLACE[loc];if(!p)return;
+  var h=travel(S.loc,loc);
+  withTimeFlow(h,'outdoor','去程 · '+p.name,function(){
+    S.flow=true;S.loc=loc;
+    if(p.harvest!=='wood')S.visited[loc]=true;      // 林线可反复造访，不占用「已到访」
+  },function(){sfx('snow-step');go(p.node||loc)});
+}
+/* 从当前地点前往另一个地点（连续探索：先回走再走过去） */
+function travelTo(target){
+  var h=travel(S.loc,target);
+  withTimeFlow(h,'outdoor','转场 · '+PLACE[target].name,function(){
+    S.loc=target;
+    if(PLACE[target].harvest!=='wood')S.visited[target]=true;
+  },function(){sfx('snow-step');go(PLACE[target].node||target)});
+}
+function returnHome(msg){
+  var h=backHours(S.loc);
+  withTimeFlow(h,'outdoor','回程',function(){S.flow=false;S.loc=null},
+    function(){
+      if(msg)toast(msg+' · 回到避难所，时间不再自动流逝。');
+      sfx('snow-step',{v:.4});
+      go('hub');
+      /* 回程途中天黑 → 可能遇袭（R2-5） */
+      if(S.hour>=DUSK_HOUR&&roll('road_raid_home_'+S.day)<60){
+        sfx('wolf-howl');
+        startCombat('shadow',{
+          img:'shelter-cold.png',title:'门外的影子',
+          onWin:function(){toast('它退了。我进了门。')},
+          onLose:function(msg){toast(msg==='flee'?'我甩开了它，踉跄着进了门。':'它跟到门口。我挨了几下。')}
+        });
+      }
+    });
+}
+/* 探索告一段落 → 收束面板（玩家自己选回家还是去别处） */
+function endExplore(loc){if(loc)S.loc=loc;go('field')}
+/* 「全部探索完」判定：除林线外都到访过 → 只剩回家可选 */
+function allVisited(){
+  return Object.keys(PLACE).every(function(k){
+    if(PLACE[k].harvest==='wood')return true;      // 林线是资源点，可反复去，不计入
+    return S.visited[k]===true;
+  });
+}
 
 /* ============================================================ */
 function go(id){S.node=id;NODES[id]()}
@@ -1273,49 +1511,89 @@ NODES.hub=function(){
   var fhtml=Object.keys(FAC).map(function(k){var f=FAC[k],on=S.fac[k]>0;
     return'<div class="fac '+(on?'on':'')+'"><div class="fn">'+f.name+'</div><div class="fl">'+(on?f.on:f.off)+'</div></div>'}).join('');
   var os=[];
-  /* 烹饪：由食谱表驱动，后续加菜只需往 RECIPES 里加一行 */
+  /* 制作：由 RECIPES 表驱动（cat=cook 烹饪 / cat=craft 制造），加新配方只改表 */
   Object.keys(RECIPES).forEach(function(rid,i){
-    var rc=RECIPES[rid],need=rc.need;
-    var lack=[];
-    if(!hasRaw(need.raw||0))lack.push('食材');
-    if(S.res.fuel<(need.fuel||0))lack.push('燃料');
-    if(rc.needFire&&!S.fireLit)lack.push('火');
-    if(bagCount()+1>bagCap())lack.push('背包已满');
-    os.push({n:i+1,verb:'做 · '+rc.name,
+    var rc=RECIPES[rid],need=rc.need,lack=[];
+    /* 材料检查：raw 走背包，其余材料也走背包（wood/scrap/gunparts） */
+    if(need.raw&&!hasRaw(need.raw))lack.push('食材');
+    if(need.wood&&bagCountOf('wood')<need.wood)lack.push('木材');
+    if(need.scrap&&bagCountOf('scrap')<need.scrap)lack.push('废料');
+    if(need.gunparts&&bagCountOf('gunparts')<need.gunparts)lack.push('枪械零件');
+    if(need.part&&S.res.part<need.part)lack.push('零件');
+    if(need.tool&&S.res.tool<need.tool)lack.push('工具');
+    /* 烹饪需要炉火时间；库存燃料是软门槛 */
+    if(rc.needFire&&S.fireLeft<(rc.fireCost||1))lack.push('火');
+    if(rc.needFire&&!(S.res.fuel>=(need.fuel||0)||S.fireLeft>=(rc.fireCost||1)+1))lack.push('备用燃料');
+    if(rc.needBench&&S.fac.bench<=0)lack.push('工具台');
+    if(rc.outRes&&rc.out==='fuel'&&S.res.fuel>=BAG_CAP_MAX)lack.push('燃料已满');
+    if(!rc.outRes&&bagCount()+1>bagCap())lack.push('背包已满');
+    var needTxt=[];
+    if(need.raw)needTxt.push('食材 −'+need.raw);
+    if(need.wood)needTxt.push('木材 −'+need.wood);
+    if(need.scrap)needTxt.push('废料 −'+need.scrap);
+    if(need.gunparts)needTxt.push('枪械零件 −'+need.gunparts);
+    if(need.part)needTxt.push('零件 −'+need.part);
+    if(need.tool)needTxt.push('工具 −'+need.tool);
+    if(rc.needFire)needTxt.push('占炉火 '+fmtH(rc.fireCost||1)+' 小时');
+    var outName=rc.outRes?('燃料 +'+rc.outRes):(ITEMS[rc.out].name+(rc.outN?(' ×'+rc.outN):'')+' 入背包');
+    os.push({n:i+1,verb:(rc.cat==='craft'?'做 · ':'做 · ')+rc.name,
       text:lack.length?('缺 '+lack.join('、')+'，还做不成。'):rc.desc,
-      hint:'食材 −'+(need.raw||0)+' · 燃料 −'+(need.fuel||0)+' · 产出'+ITEMS[rc.out].name+'入背包 · 干活饿得快',
-      cost:lack.length?('缺 '+lack.join('、')):('耗时 '+rc.hours+' 小时'+costNote(rc.hours)),dis:lack.length>0,
+      hint:needTxt.join(' · ')+' · 产出'+outName+' · 干活饿得快',
+      cost:lack.length?('缺 '+lack.join('、')):('耗时 '+fmtH(rc.hours)+' 小时'+costNote(rc.hours)),dis:lack.length>0,
       fn:function(){withTimeFlow(rc.hours,'craft','做 · '+rc.name,function(){
         if(need.raw)loseRaw(need.raw);
-        if(need.fuel)chg('fuel',-need.fuel,'避难所 · '+rc.name);
-        bagAdd(rc.out,1,'避难所 · '+rc.name);dM(3);S.flags.warmer=true;
-      },function(){sfx('match-strike',{v:.4});toast('做好了，收进背包。');go('hub')})}});
+        if(need.wood)for(var w=0;w<need.wood;w++)bagTakeOne('wood');
+        if(need.scrap)for(var sc=0;sc<need.scrap;sc++)bagTakeOne('scrap');
+        if(need.gunparts)for(var gp=0;gp<need.gunparts;gp++)bagTakeOne('gunparts');
+        if(need.part)chg('part',-need.part,'避难所 · '+rc.name);
+        if(need.tool)chg('tool',-need.tool,'避难所 · '+rc.name);
+        if(rc.outRes)chg(rc.out,rc.outRes,'避难所 · '+rc.name);
+        else{for(var q=0;q<(rc.outN||1);q++)bagAdd(rc.out,1,'避难所 · '+rc.name)}
+        if(rc.out==='pistol')S.gear.dur.pistol=0;
+        if(rc.out==='crowbar')S.gear.dur.crowbar=ITEMS.crowbar.dur;
+        if(rc.out==='chainsaw')S.gear.charge.chainsaw=3+(roll('saw_charge_'+S.act)%4);
+        dM(3);S.flags.warmer=true;
+      },function(){sfx('match-strike',{v:.4});toast(rc.outRes?('做好了。'+outName):'做好了，收进背包。');go('hub')})}});
   });
   var base=Object.keys(RECIPES).length;
-  os.push({n:base+1,verb:'生吃',text:'我撕开冻硬的肉，直接往嘴里塞。',hint:'食材 −1 · 代价大 · 快',
+  os.push({n:os.length+1,verb:'生吃',text:'我撕开冻硬的肉，直接往嘴里塞。',hint:'食材 −1 · 代价大 · 快',
     cost:'耗时 0.5 小时'+costNote(.5),dis:!hasRaw(1),
     fn:function(){withTimeFlow(.5,'cold','生吃',function(){
       eatItem('raw');
     },function(){toast('冰碴硌牙，胃里一阵翻搅——这东西不该生吃。');go('hub')})}});
-  os.push({n:base+2,verb:'生火',text:S.fac.stove<=0
-      ?('炉子塌了，我没地方生火。先修炉子。')
-      :(warm?'火还烧着。我再添一块燃料。':'我把燃料塞进炉子。'),
-    hint:'燃料 −1 · 暖意回升 · 心情小升（需先修火炉）',cost:S.fac.stove<=0?('缺火炉（先建造）'):('耗时 0.5 小时'+costNote(.5)),
-    dis:S.res.fuel<=0||S.fac.stove<=0,
-    fn:function(){withTimeFlow(.5,'warm','生火',function(){
-      chg('fuel',-1,'避难所 · 生火');dT(18);dM(5);S.flags.warmer=true;S.fireLit=true;
-    },function(){sfx('match-strike');toast('暖色爬上指尖。炉膛里火起来了。');go('hub')})}});
-  os.push({n:base+3,verb:'建造',text:'我把拆下来的零件归置一下。',hint:tooWeak()?'鸠形鹄面 · 重活做不动':'零件 + 工具 → 修好设施',cost:'耗时 2 小时'+costNote(2),
+  /* 生火 / 添柴 / 熄火：火是「剩余小时数」，投入 1 份燃料 = 燃烧 FUEL_BURN_H 小时 */
+  if(S.fireLit){
+    os.push({n:os.length+1,verb:'添柴',text:'我把一块柴塞进炉膛。',
+      hint:'燃料 −1 · 炉火 +'+fmtH(FUEL_BURN_H-FIRE_FEED_H)+' 小时',cost:'耗时 '+fmtH(FIRE_FEED_H)+' 小时'+costNote(FIRE_FEED_H),
+      dis:S.res.fuel<=0,
+      fn:function(){withTimeFlow(FIRE_FEED_H,'warm','添柴',function(){
+        chg('fuel',-1,'避难所 · 添柴');S.fireLeft+=FUEL_BURN_H-FIRE_FEED_H;S.fireLit=true;dT(6);dM(2);
+      },function(){sfx('match-strike',{v:.6});toast('火又旺了一些。还能烧 '+fmtH(S.fireLeft)+' 小时。');go('hub')})}});
+    os.push({n:os.length+1,verb:'熄火',text:'我把炉门关上。省下燃料。',
+      hint:'炉火立刻熄灭 · 回家时屋里是冷的',cost:'0 小时',
+      fn:function(){S.fireLeft=0;S.fireLit=false;toast('炉膛暗下去。屋里开始冷了。');go('hub')}});
+  }else{
+    os.push({n:os.length+1,verb:'生火',text:S.fac.stove<=0
+        ?('炉子塌了，我没地方生火。先修炉子。')
+        :'我把燃料塞进炉子，划了根火柴。',
+      hint:'燃料 −1 · 炉火烧 '+fmtH(FUEL_BURN_H)+' 小时（需先修火炉）',
+      cost:S.fac.stove<=0?('缺火炉（先建造）'):('耗时 '+fmtH(FIRE_LIGHT_H)+' 小时'+costNote(FIRE_LIGHT_H)),
+      dis:S.res.fuel<=0||S.fac.stove<=0,
+      fn:function(){withTimeFlow(FIRE_LIGHT_H,'warm','生火',function(){
+        chg('fuel',-1,'避难所 · 生火');S.fireLeft+=FUEL_BURN_H;S.fireLit=true;dT(18);dM(5);S.flags.warmer=true;
+      },function(){sfx('match-strike');toast('暖色爬上指尖。炉膛里的火，能烧 '+fmtH(S.fireLeft)+' 小时。');go('hub')})}});
+  }
+  os.push({n:os.length+1,verb:'建造',text:'我把拆下来的零件归置一下。',hint:tooWeak()?'鸠形鹄面 · 重活做不动':'零件 + 工具 → 修好设施',cost:'耗时 2 小时'+costNote(2),
     dis:tooWeak(),fn:function(){go('build')}});
-  os.push({n:base+4,verb:'探索',text:'我穿上外套，推门出去。',hint:'时钟与体温飞速流逝 · 回来后不再自动走',cost:'按地点 1–3 小时',
+  os.push({n:os.length+1,verb:'探索',text:'我穿上外套，推门出去。',hint:'时钟与体温飞速流逝 · 回来后不再自动走',cost:'按地点 1–3 小时',
     fn:function(){go('map')}});
-  os.push({n:base+5,verb:'背包',text:'我解开背包，把东西摆在地上。',hint:'查看存下的食物 · 食用可回温回饱',cost:'0 小时',
+  os.push({n:os.length+1,verb:'背包',text:'我解开背包，把东西摆在地上。',hint:'查看存下的食物 · 食用可回温回饱',cost:'0 小时',
     fn:function(){go('bag')}});
-  os.push({n:base+6,verb:'日记',text:'我翻开那本写了一半的日记。',hint:'纯阅读 · 不花时间',cost:'0 小时',
+  os.push({n:os.length+1,verb:'日记',text:'我翻开那本写了一半的日记。',hint:'纯阅读 · 不花时间',cost:'0 小时',
     fn:function(){toast(S.diary.length?S.diary.join(' ／ '):'还没有写下什么。');go('hub')}});
-  os.push({n:base+7,verb:'睡觉',text:'我把门闩上，躺下。',hint:'推进到次日 · 寒冷加剧 · 夜袭判定',cost:'4 小时 / 睡到天亮',
+  os.push({n:os.length+1,verb:'睡觉',text:'我把门闩上，躺下。',hint:'推进到次日 · 寒冷加剧 · 夜袭判定',cost:'4 小时 / 睡到天亮',
     fn:function(){go('night')}});
-  if(S.prof==='doctor'&&(S.flags.injured||S.H<S.Hmax))os.push({n:base+8,verb:'【处置】',text:'我拆开针剂，替自己的伤口做缝合。',
+  if(S.prof==='doctor'&&(S.flags.injured||S.H<S.Hmax))os.push({n:os.length+1,verb:'【处置】',text:'我拆开针剂，替自己的伤口做缝合。',
     hint:'抗生素 −1 · 医生治疗：回血加倍 · 心情小升',
     cost:(bagCountOf('antibiotic')<=0?'缺 抗生素':(medDayUsed()?'今日已用药':('耗时 1 小时'+costNote(1)))),
     dis:bagCountOf('antibiotic')<=0||medDayUsed(),
@@ -1323,7 +1601,7 @@ NODES.hub=function(){
       /* 医生处理：每次回血翻倍，但仍走疗程节律，且受每日一次限制 */
       startMed('antibiotic',2);dM(4);S.flags.undressed=true;
     },function(){sfx('page-turn',{v:.4});toast('伤口处理妥当，血色回来了不少。');go('hub')})}});
-  if(S.demoDone)os.push({n:base+9,verb:'放弃挣扎',text:'我不想再撑下去了。',cls:'danger',cost:'0 小时',fn:function(){
+  if(S.demoDone)os.push({n:os.length+1,verb:'放弃挣扎',text:'我不想再撑下去了。',cls:'danger',cost:'0 小时',fn:function(){
     if(window.confirm('放弃挣扎意味着结束这一局。\n\n本次游戏将就此结束，你会看到最终结局。确定要放下吗？'))go('ending')}});
   panel('<p class="narr">屋外白茫茫一片。屋里只有炉子的余温、一张薄床，和堆在角落的几样家什。'+(!S.flags.warmer?'手指还是僵的。':'')+'</p>'+
     (S.demoDone?'<p class="narr sub">昨夜过去了。今天比昨天更冷一点，出门前想清楚。</p>':'')+
@@ -1342,8 +1620,10 @@ NODES.bag=function(){
     var eff;
     if(it.kind==='med'||it.kind==='herb')eff=it.note;
     else if(it.kind==='mat')eff=it.note;
+    else if(it.kind==='tool')eff=it.note+(it.dur?(' · 耐久 '+(S.gear.dur[k]||0)+'/'+it.dur):'')+(it.charge?(' · 电量 '+(S.gear.charge[k]||0)+'/'+it.charge):'');
+    else if(it.kind==='gun')eff=it.note;
     else eff=(it.sat>0?'饱食 +'+it.sat:'')+(it.mood?(' · 心情 '+(it.mood>0?'+':'')+it.mood):'')+(it.warm?(' · 体感 '+(it.warm>0?'+':'')+it.warm):'');
-    var tag=it.kind==='raw'?'<span class="raw-tag">生</span>':(it.kind==='herb'?'<span class="raw-tag">草</span>':(it.kind==='med'?'<span class="raw-tag">针</span>':''));
+    var tag=it.kind==='raw'?'<span class="raw-tag">生</span>':(it.kind==='herb'?'<span class="raw-tag">草</span>':(it.kind==='med'?'<span class="raw-tag">针</span>':(it.kind==='tool'?'<span class="raw-tag">具</span>':(it.kind==='gun'?'<span class="raw-tag">枪</span>':''))));
     return'<div class="bagcard"><span class="bnum">×'+n+'</span><div class="bname">'+it.name+tag+'</div>'+
       '<div class="bdesc">'+it.desc+'</div>'+
       '<div class="beff">'+eff+'</div></div>';
@@ -1386,7 +1666,8 @@ NODES.bag=function(){
         cost:'皮革针线 −1 · 容量 +'+BAG_CAP_STEP+' 格',
         fn:function(){if(bagExpand()){sfx('page-turn',{v:.4});toast('包撑开了：'+bagCap()+' 格。');go('bag')}else toast('缝不动了。')}});
   }
-  os.push({n:os.length+1,verb:'收起背包',text:'我把东西塞回包里。',cost:'0 小时',fn:function(){go('hub')}});
+  os.push({n:os.length+1,verb:'收起背包',text:'我把东西塞回包里。',cost:'0 小时',
+    fn:function(){go(S.loc?'field':'hub')}});
   var medLine='';
   if(S.med)medLine='<p class="narr sub">身上的药还在走：'+ITEMS[S.med.kind].name+'，还剩 '+S.med.remain+' 次。</p>';
   else if(medLocked)medLine='<p class="narr sub">今天的药已经用完了。要等明天。</p>';
@@ -1423,31 +1704,340 @@ var POI={
   gate:   {x:53,y:34,n:'铁门旧楼'},    // 中上偏右：铁门公寓
   hideout:{x:45,y:70,n:'藏身点'},      // 中央民房群：一点暖光
   zhou:   {x:47,y:59,n:'老周住处',npc:1}, // NPC 藏身点（按结识度显示）
-  lan:    {x:72,y:46,n:'阿岚据点',npc:1}
+  lan:    {x:72,y:46,n:'阿岚据点',npc:1},
+  forest: {x:88,y:88,n:'林线'}        // 右下角：镇子外侧的枯树林
 };
 function npcKnown(id){return S.rel[id]>=15}                    // 信任及以上才显露据点
 function npcAllowed(id){return S.rel[id]>=0}                   // 中立及以上才可前往
 NODES.map=function(){
   setStage(IMG+'town-map.png','雪镇','探索 · 雪镇俯瞰',false,false,false,true);
+  var done=allVisited();
   var pts=Object.keys(POI).map(function(k){
     var p=POI[k],place=PLACE[k],known=p.npc?npcKnown(k.slice(0,1)==='z'?'zhou':'lan'):true;
     if(!known)return'';
-    var done=S.visited[k],locked=p.npc?!npcAllowed(k.slice(0,1)==='z'?'zhou':'lan'):(place&&place.need&&!S.flags[place.need]);
-    var weak=tooWeak()&&place&&place.hours>2;
-    var dis=done||locked||weak;
-    var why=done?'已去过':weak?'饿得走不动远路':locked?'他不会让我进门':'';
+    var isForest=place&&place.harvest==='wood';
+    var doneV=!isForest&&S.visited[k];          // 林线可反复去，不算「已去过」
+    var locked=p.npc?!npcAllowed(k.slice(0,1)==='z'?'zhou':'lan'):(place&&place.need&&!S.flags[place.need]);
+    var weak=tooWeak()&&place&&place.out>1.0;
+    /* 全部地点都探过了 → 所有地点禁用，只剩回家 */
+    var dis=done||doneV||locked||weak;
+    var why=done?'今天都去过了':doneV?'今天来过了':weak?'饿得走不动远路':locked?'他不会让我进门':'';
+    var hh=S.loc?travel(S.loc,k):place.out;
     return'<button class="mp '+(p.npc?'npc':'')+'" data-place="'+k+'" '+(dis?'disabled':'')+
-      ' style="left:'+p.x+'%;top:'+p.y+'%" title="'+why+'"><span class="dot"></span><span class="mn">'+p.n+'</span></button>'
+      ' style="left:'+p.x+'%;top:'+p.y+'%" title="'+why+'"><span class="dot"></span><span class="mn">'+p.n+'</span>'+
+      '<span class="mt">'+fmtH(hh)+'h</span></button>'
   }).join('');
   document.getElementById('maplayer').innerHTML=pts;
   var tip='<p class="narr sub">雪把镇子盖成一张白纸。几个还活着的地方，就在纸上散着。</p>'+
     '<div class="maplegend">○ 可探索 <i class="e"></i> 认识的人 · 据点随关系显露</div>';
-  panel(tip+'<div class="opts"><button class="opt" data-opt="9"><span class="num">9</span><span class="verb">返回</span><span>我再想想，先不出去。</span></button></div>');
+  var os=[];
+  if(done){
+    /* 所有地方都探过了——只剩回家可选 */
+    os.push({n:1,verb:'回家',text:'该看的都看过了。我往回走。',
+      hint:'回程 '+fmtH(backHours(S.loc))+' 小时',cost:'回程 '+fmtH(backHours(S.loc))+' 小时',
+      fn:function(){returnHome('今天到此为止')}});
+  }else{
+    if(S.loc)os.push({n:1,verb:'回家',text:'我往回走。',hint:'回程 '+fmtH(backHours(S.loc))+' 小时',
+      cost:'回程 '+fmtH(backHours(S.loc))+' 小时',fn:function(){returnHome('我回到避难所')}});
+    else os.push({n:1,verb:'返回',text:'我再想想，先不出去。',hint:'避难所',cost:'0 小时',fn:function(){go('hub')}});
+  }
+  panel(tip+'<div class="opts">'+os.map(function(o){return opt(o.n,o.verb,o.text,o.fn,o.dis,o.hint,o.cost)}).join('')+'</div>');
+  bind(os);
   document.querySelectorAll('[data-place]').forEach(function(b){if(b.disabled)return;b.onclick=function(){
-    AUDIO.sfx('snow-step');var k=b.getAttribute('data-place');goOut(k,function(){go(PLACE[k].node||k)})}});
-  document.querySelector('[data-opt="9"]').onclick=function(){go('hub')};
+    AUDIO.sfx('snow-step');var k=b.getAttribute('data-place');travelOut(k)}});
 };
 
+/* ============================================================
+   回合制战斗（v2.13 系统 E）
+   独立覆盖层 #combat，不复用 .opts / opt() / bind()
+   回合：玩家行动 → 结算 → 敌方行动 → 结算 → 回合末检查
+   每回合消耗 0.25 小时 → 战斗拖得越久，冻饿越狠、回程越慢
+   ============================================================ */
+function cbLog(txt,cls){if(!S.combat)return;S.combat.log.push({t:txt,c:cls||''})}
+/* 玩家可用的武器：背包里真的有才出现（警棍走资源位） */
+function cbWeapons(){
+  var list=[{id:'fist',w:WEAPONS.fist,note:''}];
+  if(bagCountOf('crowbar')){
+    var d=S.gear.dur.crowbar||0;
+    list.push({id:'crowbar',w:WEAPONS.crowbar,dur:d,
+      note:d>0?('耐久 '+d):'已经磨秃了，只能当铁棍砸'});
+  }
+  if(bagCountOf('chainsaw')){
+    var c=S.gear.charge.chainsaw||0;
+    list.push({id:'chainsaw',w:WEAPONS.chainsaw,charge:c,
+      note:c>0?('电量 '+c):'没电了，只能当锯片砸'});
+  }
+  if(S.res.baton>0)list.push({id:'baton',w:WEAPONS.baton,note:'警察的配发'});
+  var am=cbAmmo();
+  if(bagCountOf('pistol'))list.push({id:'pistol',w:WEAPONS.pistol,ammo:am,note:'子弹 '+am});
+  if(bagCountOf('rustypistol'))list.push({id:'rustypistol',w:WEAPONS.rustypistol,ammo:am,note:'子弹 '+am});
+  return list;
+}
+function cbAmmo(){return bagCountOf('ammo')}
+/* 战斗中的命中修正：职业 + 已观察 + 伤势 + 状态 */
+function cbHitMods(){
+  var m={prof:PROF[S.prof]?PROF[S.prof].equip:0,info:0,wound:0,state:0};
+  if(S.combat&&S.combat.observed)m.info=(S.prof==='doctor')?15:10;
+  m.wound=Math.round(wound()*25);
+  m.state=Math.round(Math.max(0,actionCost()-1)*20);
+  return m;
+}
+/* 计算某武器的最终命中率 */
+function cbHit(wid){
+  var w=WEAPONS[wid];if(!w)return 0;
+  var m=cbHitMods(),base=w.hit;
+  if(wid==='crowbar'&&(S.gear.dur.crowbar||0)<=0)base=w.wornHit||base;
+  if(wid==='chainsaw'&&(S.gear.charge.chainsaw||0)<=0)base=w.wornHit||base;
+  var v=base+m.prof+m.info-m.wound-m.state;
+  if(S.combat)if(S.combat.foeHitMod)v+=S.combat.foeHitMod;
+  if(S.combat)if(S.combat.selfHitMod)v+=S.combat.selfHitMod;
+  return clamp(Math.round(v),5,95);
+}
+function cbDmg(wid){
+  var w=WEAPONS[wid];if(!w)return 0;
+  var base=w.dmg;
+  if(wid==='crowbar'&&(S.gear.dur.crowbar||0)<=0)base=w.wornDmg||base;
+  if(wid==='chainsaw'&&(S.gear.charge.chainsaw||0)<=0)base=w.wornDmg||base;
+  var vr=(roll('cbdmg_'+wid+'_'+S.combat.turn)%100)/100;
+  var lo=base*(1-w.var),hi=base*(1+w.var);
+  return Math.max(1,Math.round(lo+vr*(hi-lo)));
+}
+/* 开场：进入战斗 */
+function startCombat(encId,opts){
+  opts=opts||{};
+  var cfg=COMBAT[encId];if(!cfg)return;
+  S.combat={id:encId,cfg:cfg,hp:cfg.hp,hpmax:cfg.hp,turn:1,
+    log:[],cue:cfg.desc,observed:false,foeHitMod:0,selfHitMod:0,takeMul:1,
+    envUsed:{},after:opts.after||null,onWin:opts.onWin||null,onLose:opts.onLose||null,
+    canFlee:true,spare:false};
+  cbLog(cfg.desc,'foe');
+  setStage(IMG+(opts.img||'car.png'),opts.title||cfg.name,'战斗 · '+cfg.name,true,false,false);
+  cbRender();
+  var el=document.getElementById('combat');el.classList.add('show');
+  document.body.style.overflow='hidden';
+}
+/* 关闭战斗覆盖层 */
+function cbClose(){
+  var el=document.getElementById('combat');el.classList.remove('show');
+  document.body.style.overflow='';
+}
+/* 渲染战斗面板 */
+function cbRender(){
+  var C=S.combat;if(!C)return;
+  var el=document.getElementById('combat');
+  var fp=Math.round(C.hp/C.hpmax*100),sp=Math.round(S.H/S.Hmax*100);
+  var fb=foeBand(fp),sb=selfBand(sp);
+  /* 行动清单 */
+  var acts=[];
+  cbWeapons().forEach(function(x){
+    var usable=true,note=x.note;
+    if(x.dur!==undefined&&x.dur<=0){usable=false;note='已经磨秃了'}
+    if(x.charge!==undefined&&x.charge<=0){usable=false;note='没电了'}
+    if(x.ammo!==undefined&&x.ammo<=0){usable=false;note='没有子弹了'}
+    acts.push({k:'攻',t:'我'+(x.w.name==='赤手空拳'?'':'用'+x.w.name)+(x.w.name==='赤手空拳'?'赤手空拳迎上去':'砸过去'),
+      n:(usable?(note||'命中偏硬'):note),dis:!usable,fn:function(){cbAttack(x.id)}});
+  });
+  acts.push({k:'察',t:'我盯着它看，找它的破绽',
+    n:C.observed&&C.obsCount>=2?'已经看得够清楚了':('看清了才打得更准 · 本场还能看 '+(2-(C.obsCount||0))+' 次'),
+    dis:C.observed&&C.obsCount>=2,
+    fn:function(){cbObserve()}});
+  acts.push({k:'守',t:'我挡在前面，护住要害',n:'这一下挨得轻些',fn:function(){cbDefend()}});
+  (COMBAT_ENV[C.id]||[]).forEach(function(e){
+    var used=C.envUsed[e.id];
+    var lack='';
+    if(e.cost&&e.cost.fuel&&S.res.fuel<=0)lack='没有燃料';
+    if(e.cost&&e.cost.dur&&!(S.gear.dur.crowbar>0))lack='撬棍已经磨秃了';
+    if(e.id==='fire'&&C.id==='shadow'&&!S.fireLit)lack='炉子没在烧';
+    acts.push({k:'环',t:e.verb,n:used?'已经用过了':(lack||e.cd),dis:!!used||!!lack,
+      fn:function(){cbEnv(e)}});
+  });
+  acts.push({k:'撤',t:'我退后半步，找机会脱身',n:'丢下战利品，保命',dis:!C.canFlee,fn:function(){cbFlee()}});
+  var logHtml=C.log.map(function(l){return'<div class="ln '+l.c+'">'+l.t+'</div>'}).join('');
+  var canSeeHit=(S.prof==='police');
+  el.innerHTML='<div class="cb-wrap">'+
+    '<div class="cb-head"><span class="cb-title">'+C.cfg.name+'</span><span class="cb-round">第 '+C.turn+' 回合</span></div>'+
+    '<div class="cb-log" id="cbLog">'+logHtml+'</div>'+
+    '<div class="cb-cue">'+C.cue+'</div>'+
+    '<div class="cb-bars">'+
+      '<div class="cb-bar"><div class="bt"><span>它</span><span class="st '+fb.c+'">'+fb.t+'</span></div>'+
+        '<div class="cb-track foe '+fb.c+'"><i style="width:'+fp+'%"></i></div></div>'+
+      '<div class="cb-bar"><div class="bt"><span>我</span><span class="st '+sb.c+'">'+sb.t+'</span></div>'+
+        '<div class="cb-track self"><i style="width:'+sp+'%"></i></div></div>'+
+    '</div>'+
+    '<div class="cb-acts">'+acts.map(function(a,i){
+      return'<button class="cb-act" data-cba="'+i+'" '+(a.dis?'disabled':'')+'><span class="k">'+a.k+'</span>'+
+        '<span class="t">'+a.t+(a.n?'<span class="n'+(a.dis?' warn':'')+'">'+a.n+'</span>':'')+'</span></button>'}).join('')+'</div>'+
+    '<div class="cb-foot">每一回合都要花掉一点时间。拖得越久，人越冷，腿越沉。</div>'+
+    '</div>';
+  var lg=document.getElementById('cbLog');if(lg)lg.scrollTop=lg.scrollHeight;
+  el.querySelectorAll('[data-cba]').forEach(function(b){
+    if(b.disabled)return;
+    b.onclick=function(){var a=acts[parseInt(b.getAttribute('data-cba'),10)];if(a&&!a.dis)a.fn()};
+  });
+}
+/* 玩家攻击 */
+function cbAttack(wid){
+  var C=S.combat;if(!C)return;
+  var w=WEAPONS[wid];
+  var p=cbHit(wid),r=roll('cb_'+C.id+'_'+C.turn+'_'+wid);
+  /* 消耗 */
+  if(w.ammo){bagTakeOne('ammo')}
+  if(wid==='crowbar'){S.gear.dur.crowbar=Math.max(0,(S.gear.dur.crowbar||0)-1)}
+  if(wid==='chainsaw'){S.gear.charge.chainsaw=Math.max(0,(S.gear.charge.chainsaw||0)-1)}
+  if(r<p){
+    var dmg=cbDmg(wid);
+    C.hp-=dmg;
+    cbLog('我'+(w.name==='赤手空拳'?'赤手空拳':w.name)+'砸中了。'+C.cfg.name+'退了半步。','me');
+    cbCueAfterHit();
+  }else{
+    cbLog('我'+(w.name==='赤手空拳'?'挥了空拳':w.name)+'落空了。它没给我机会。','foe');
+    C.cue='它比刚才更近了。';
+  }
+  C.selfHitMod=0;C.foeHitMod=0;C.takeMul=1;
+  cbTurnEnd(w.ammo?true:false);   /* 开枪占满回合，本回合不挨打 */
+}
+/* 观察 */
+function cbObserve(){
+  var C=S.combat;if(!C)return;
+  C.observed=true;C.obsCount=(C.obsCount||0)+1;
+  C.foeHitMod=-8;                 /* 对方下回合命中 −8 */
+  cbLog('我屏住呼吸，看它的脚步和呼吸。它没料到我在看。','me');
+  C.cue='它的动作我看清楚了一点。';
+  cbTurnEnd(false);
+}
+/* 防御 */
+function cbDefend(){
+  var C=S.combat;if(!C)return;
+  C.takeMul=0.5;
+  cbLog('我把身子侧过去，护住要害。','me');
+  C.cue='我在等它先动。';
+  cbTurnEnd(false);
+}
+/* 环境行动 */
+function cbEnv(e){
+  var C=S.combat;if(!C)return;
+  if(e.cost&&e.cost.fuel){chg('fuel',-e.cost.fuel,'战斗 · '+e.verb);sfx('match-strike',{v:.5})}
+  if(e.cost&&e.cost.dur){S.gear.dur.crowbar=Math.max(0,(S.gear.dur.crowbar||0)-1)}
+  C.envUsed[e.id]=true;
+  var eff=e.effect||{};
+  if(eff.foeHit)C.foeHitMod=(C.foeHitMod||0)+eff.foeHit;
+  if(eff.selfHit)C.selfHitMod=(C.selfHitMod||0)+eff.selfHit;
+  if(eff.takeMul)C.takeMul=eff.takeMul;
+  if(eff.dmg){C.hp-=eff.dmg;cbLog('火苗窜起来。它惊了一下，身上着了灰。','me')}
+  cbLog('我'+e.verb+'。','me');
+  C.cue='它被这一下打断了。';
+  cbTurnEnd(false);
+}
+/* 撤退 */
+function cbFlee(){
+  var C=S.combat;if(!C)return;
+  var p=C.cfg.flee+(S.prof==='survivor'?10:0);
+  var r=roll('cbflee_'+C.id+'_'+C.turn);
+  C.canFlee=false;
+  if(r<p){
+    cbLog('我退开，没有回头。','me');
+    cbClose();S.combat=null;
+    dM(-3);
+    if(C.onLose)C.onLose('flee');
+    else cbAfterLose('我脱开了身');
+  }else{
+    cbLog('它跟上来了。我退不掉。','foe');
+    C.cue='它盯住我了。';
+    cbTurnEnd(false);
+  }
+}
+/* 回合结算：敌方行动 + 时间推进 + 结束检查 */
+function cbTurnEnd(skipped){
+  var C=S.combat;if(!C)return;
+  /* 玩家回合的时间 */
+  advance(COMBAT_TURN_H,'outdoor','战斗 · 第 '+C.turn+' 回合');
+  renderHUD();                                  /* 战斗期间 HUD 保持同步（血量/体感/时钟） */
+  if(checkDead()){return}
+  /* 敌方回合 */
+  if(!skipped){
+    var act=cbAiAct();
+    if(act==='hit'){
+      var p=cbFoeHit(),r=roll('cbatk_'+C.id+'_'+C.turn);
+      if(r<p){
+        var dmg=Math.round((C.cfg.dmg[0]+roll('cbdmgf_'+C.id+'_'+C.turn)%(C.cfg.dmg[1]-C.cfg.dmg[0]+1))*C.takeMul);
+        if(C.id==='shadow'&&act==='ram')dmg=Math.round((6+roll('cbram_'+C.turn)%5));
+        hurt(dmg);
+        cbLog(C.cfg.name+'打中了我。闷响，像是被什么砸实了。','foe');
+      }else{
+        cbLog('我侧开身，让开了这一下。','me');
+      }
+    }else if(act==='weak'){
+      cbLog('它'+C.cfg.ai[1][0]+'。','foe');
+      C.selfHitMod=(C.selfHitMod||0)+8;
+      C.cue='它露出了一点破绽。';
+    }else if(act==='back'){
+      cbLog('它'+C.cfg.ai[2][0]+'。','foe');
+      C.selfHitMod=(C.selfHitMod||0)+5;
+      C.foeHitMod=(C.foeHitMod||0)-8;
+      C.cue='它往后缩了。';
+    }else if(act==='ram'){
+      var rd=Math.round((6+roll('cbram_'+C.turn)%5)*C.takeMul);
+      hurt(rd);cbLog('它撞在门上。门板一震。','foe');
+    }
+    /* 敌方回合也花时间 */
+    advance(COMBAT_TURN_H,'outdoor','战斗 · 对峙');
+    renderHUD();
+    if(checkDead()){return}
+  }
+  /* 回合末检查 */
+  if(C.hp<=0){cbWin();return}
+  C.turn++;
+  cbRender();
+}
+/* 敌人行动选择 */
+function cbAiAct(){
+  var C=S.combat,ai=C.cfg.ai,total=0;
+  ai.forEach(function(a){total+=a[1]});
+  var r=roll('cbai_'+C.id+'_'+C.turn)%total,acc=0,idx=0;
+  for(var i=0;i<ai.length;i++){acc+=ai[i][1];if(r<acc){idx=i;break}}
+  if(C.id==='shadow'&&idx===2)return 'ram';
+  if(idx===0)return 'hit';
+  if(idx===1)return 'weak';
+  return 'back';
+}
+/* 敌方命中 */
+function cbFoeHit(){
+  var C=S.combat;
+  var base=C.cfg.hit;
+  var v=base+(C.foeHitMod||0)-(C.selfHitMod||0);
+  return clamp(Math.round(v),5,95);
+}
+/* 命中后的叙事提示 */
+function cbCueAfterHit(){
+  var C=S.combat,fp=Math.round(C.hp/C.hpmax*100);
+  if(fp<=30)C.cue='它撑不住了。再一下，或者就此收手。';
+  else if(fp<=60)C.cue='它开始喘了。';
+  else C.cue='它站得很稳，但在流血。';
+}
+/* 胜利结算 */
+function cbWin(){
+  var C=S.combat;if(!C)return;
+  var got=[];
+  (C.cfg.loot||[]).forEach(function(l){
+    if(roll('cbloot_'+C.id+'_'+l[0])>=l[2])return;
+    if(l[0]==='raw'){gainRaw(l[1],'战斗 · 战利品')}
+    else if(l[0]==='leather'){gainLeather(l[1],'战斗 · 战利品')}
+    else if(l[0]==='ammo'){for(var i=0;i<l[1];i++)bagAdd('ammo',1,'战斗 · 战利品')}
+    else chg(l[0],l[1],'战斗 · 战利品');
+    got.push(l[0]==='raw'?'食材':(l[0]==='leather'?'皮革针线':(l[0]==='ammo'?'子弹':({part:'零件',fuel:'燃料'}[l[0]||'']))));
+  });
+  cbLog('它不动了。','me');
+  if(got.length)cbLog('我拿走了一些东西：'+got.join('、')+'。','sys');
+  cbClose();S.combat=null;
+  if(C.onWin)C.onWin();else cbAfterLose('');
+}
+/* 失败结算 */
+function cbAfterLose(msg){
+  var C=S.combat;
+  if(msg)toast(msg);
+  if(C&&C.onLose)C.onLose(msg);
+  else go(S.loc?'field':'hub');
+}
 /* —— 探索：废弃汽车 + 犬战斗 —— */
 NODES.car=function(){
   setStage(IMG+'car.png',S.flags.loot?'它退开了':'后备箱半开着',
@@ -1461,59 +2051,62 @@ NODES.car=function(){
       PROF[S.prof].talent==='relationRead'?talentLine('察言观色','这里没有人可察。'):'';
     var os=[
       {n:1,verb:'搜驾驶座',text:S.looted['car:seat']?'这里我已经翻过一遍了。':'我在座位缝里摸了摸。',
-        cost:S.looted['car:seat']?'已搜过':'含在往返时间内',dis:S.looted['car:seat'],
+        cost:S.looted['car:seat']?'已搜过':('耗时 '+fmtH(lootHours(.25))+' 小时'),
+        dis:S.looted['car:seat'],
         fn:function(){
           if(S.looted['car:seat']){toast('这里已经被我翻过一遍了。');return}
           S.looted['car:seat']=true;
-          gainRaw(1,'废弃汽车 · 驾驶座');if(PROF[S.prof].name==='机械师')chg('part',1,'废弃汽车 · 拆解');
-          if(S.fac.bench>0)chg('part',1,'废弃汽车 · 工具台拆解');sfx('snow-step');
-          var w=wildPick('废弃汽车 · 驾驶座');toast(w?('搜到：食材 +1。'+w):'搜到：食材 +1');go('car')}},
-      {n:2,verb:'搜后备箱',text:'我掀开后备箱盖。',cost:'含在往返时间内',fn:function(){
-        chg('fuel',1,'废弃汽车 · 后备箱');sfx('ice-crack');S.beat=1;go('car')}},
-      {n:3,verb:'回避难所',text:'我先不碰它，回去再说。',cost:'0 小时',fn:function(){backHome('你什么也没带走')}}
+          withTimeFlow(lootHours(.25),'craft','搜 · 驾驶座',function(){
+            gainRaw(1,'废弃汽车 · 驾驶座');if(PROF[S.prof].name==='机械师')chg('part',1,'废弃汽车 · 拆解');
+            if(S.fac.bench>0)chg('part',1,'废弃汽车 · 工具台拆解');
+            var w=wildPick('废弃汽车 · 驾驶座');
+            toast(w?('搜到：食材 +1。'+w):'搜到：食材 +1');
+          },function(){endExplore('car')});
+        }},
+      {n:2,verb:'搜后备箱',text:'我掀开后备箱盖。',cost:'耗时 '+fmtH(lootHours(.25))+' 小时 · 后面有东西',
+        fn:function(){
+          withTimeFlow(lootHours(.25),'craft','搜 · 后备箱',function(){
+            S.looted['car:trunk']=true;
+            var w=wildPick('废弃汽车 · 后备箱');
+            if(w)toast(w);
+          },function(){startCombat('dog',{
+            img:'car.png',title:'后备箱半开着',
+            onWin:function(){
+              S.flags.dogDead=true;S.flags.loot=true;
+              S.diary.push('我杀了一只看家的狗。');
+              toast('它不动了。我从车边站起来。');
+              endExplore('car');
+            },
+            onLose:function(msg){
+              S.flags.loot=true;S.flags.beaten=true;
+              if(msg==='flee')S.diary.push('我没跟它硬碰，退开了。');
+              else S.diary.push('我没能击退它，带着伤走开了。');
+              endExplore('car');
+            }
+          })})}},
+      {n:3,verb:'回避难所',text:'我先不碰它，回去再说。',cost:'0 小时',fn:function(){endExplore()}}
     ];
     panel('<p class="narr sub">'+clue+'</p>'+
       '<div class="risk"><div class="lbl">表情 + 语气 · 野兽·潜伏</div><div class="txt">'+riskTxt+'</div>'+
       '</div>'+talent+
       '<div class="opts">'+os.map(function(o){return opt(o.n,o.verb,o.text,o.fn,o.dis,o.hint,o.cost)}).join('')+'</div>');bind(os);return;
   }
-  if(S.beat>=4){S.flags.loot=true;backHome(S.flags.dogDead?'你带着伤和战利品离开了车边':'你从车边走开了');return}
-  var b=S.beat,info=S.flags.observed?15:0,equip=PROF[S.prof].equip;
-  function pOf(extra){return clamp(50+info+equip+(extra||0)-12,5,95)}
-  var r=roll('battle1_beat'+b);
-  function next(){S.beat++;go('car')}
-  function doAttack(p,rr){
-    var win=rr<p;
-    if(win){
-      if(b>=3){S.flags.dogDead=true;gainRaw(1,'废弃汽车 · 战利品');S.diary.push('我杀了一只看家的狗。');S.flags.loot=true;}
-      toast('判定成功。'+(b>=3?'战利品：食材 +1':'它哀叫一声，退开半步。'));sfx('snow-step');
-      if(b>=3){backHome('你离开了车边')}else next();
-    }else{
-      hurt(12);
-      if(b>=3){S.flags.beaten=true;S.diary.push('我没能击退它，带着伤走开了。');S.flags.loot=true;
-        toast('它没退。你带着伤，只能撤。');backHome('你离开了车边')}
-      else{toast('它牙尖擦过，你掉了些血。');next()}
+  /* 搜后备箱 → 触发回合制战斗（v2.13 系统 E） */
+  startCombat('dog',{
+    img:'car.png',title:'后备箱半开着',
+    onWin:function(){
+      S.flags.dogDead=true;S.flags.loot=true;
+      S.diary.push('我杀了一只看家的狗。');
+      toast('它不动了。我从车边站起来。');
+      endExplore('car');
+    },
+    onLose:function(msg){
+      S.flags.loot=true;S.flags.beaten=true;
+      if(msg==='flee')S.diary.push('我没跟它硬碰，退开了。');
+      else S.diary.push('我没能击退它，带着伤走开了。');
+      endExplore('car');
     }
-  }
-  var defs={
-    1:[{verb:'观察',text:'我屏住呼吸，看它的肋骨和后腿。',hint:'看清它，才有下手的方向',fn:function(){dT(-2);S.flags.observed=true;sfx('breath');toast('看清了：它后腿使不上力。');next()}},
-       {verb:'进攻',text:'我抄起撬棍迎上去。',hint:'判定',fn:function(){doAttack(pOf(0),r)}},
-       {verb:'利用环境',text:'我划燃一根火柴，朝它扔过去。',hint:'燃料 −1 · 大概率驱离',fn:function(){if(S.res.fuel<=0){toast('火柴盒空了。');return}chg('fuel',-1,'废弃汽车 · 点火');sfx('match-strike');doAttack(pOf(25),r)}},
-       {verb:'撤退',text:'我慢慢退回墙根，不再回头。',hint:'脱离 · 失去战利品',fn:function(){toast('你退开了。它还在车边。');S.beat=4;go('car')}}],
-    2:[{verb:'防御',text:'我侧过身，用胳膊护住脖子。',hint:'挡下主要伤害 · 掉血',fn:function(){dH(-5);sfx('ice-crack');toast('胳膊一麻，但脖子还在。');next()}},
-       {verb:'进攻',text:'我把撬棍捅出去。',hint:'判定',fn:function(){doAttack(pOf(0),r)}},
-       {verb:'撤退',text:'我翻过车头，往另一边跑。',hint:'脱离',fn:function(){toast('你翻过车头，甩开了它。');S.beat=4;go('car')}}],
-    3:[{verb:'进攻',text:'我再补一下。',hint:'判定 · 胜则食材 +1',fn:function(){doAttack(pOf(5),r)}},
-       {verb:'利用环境',text:'我拽开后备箱盖挡在身前。',hint:'消耗环境 · 稳一手',fn:function(){doAttack(pOf(12),r)}},
-       {verb:'撤退',text:'我不再回头，往有烟的方向走。',hint:'保命 · 空手',fn:function(){toast('你没有回头。');S.beat=4;go('car')}}]
-  };
-  var txt={1:'灌木丛里那东西压着一口粗气，脊背绷成一条线，鼻息一下比一下急。',2:'它扑上来了。牙齿在霜气里一闪。',3:'它退了半步，却没走。最后一下，得我来定。'}[b];
-  var beats='<div class="beats">'+[1,2,3].map(function(i){return'<span class="beat '+(i<b?'done':i===b?'now':'')+'"></span>'}).join('')+'<span class="bl">第 '+b+' / 3 节拍</span></div>';
-  dT(-4);
-  var os=defs[b].map(function(o,i){return{n:i+1,verb:o.verb,text:o.text,fn:o.fn,hint:o.hint}});
-  panel(beats+'<p class="narr">'+txt+'</p>'+
-    (PROF[S.prof].talent==='threatRead'?talentLine('恶意感知','攻击概率 '+pOf(0)+'% —— 看清了才浮现的数字。'):'')+
-    '<div class="opts">'+os.map(function(o){return opt(o.n,o.verb,o.text,o.fn,o.dis,o.hint)}).join('')+'</div>');bind(os);
+  });
 };
 
 /* —— 探索：墙根老周 —— */
@@ -1528,13 +2121,13 @@ NODES.wall=function(){
       dis:bagCountOf('antibiotic')<=0||moodBlocked(true),fn:function(){bagTakeOne('antibiotic');dT(S.flags.injured?-4:-2);dM(4);
         var base=S.flags.dogDead?15:30;if(PROF[S.prof].name==='医生')base=35;
         deltaF('zhou',base,'我给他处理了手上的伤。');sfx('page-turn',{v:.4});
-        toast('老周 '+(base>0?'+':'')+base+'（'+band(S.rel.zhou)+'）· 传导：小满 / 陈九');backHome('我离开了墙根')}},
+        toast('老周 '+(base>0?'+':'')+base+'（'+band(S.rel.zhou)+'）· 传导：小满 / 陈九');endExplore('wall')}},
     {n:2,verb:'分享',text:'我把自己那份吃的掰了一半给他。',hint:'食材 −1',cost:'含在往返时间内',positive:true,dis:!hasRaw(1)||moodBlocked(true),
-      fn:function(){loseRaw(1);dM(4);deltaF('zhou',20,'我把自己那份吃的掰了一半给他。');toast('老周 +20（'+band(S.rel.zhou)+'）');backHome('我离开了墙根')}},
+      fn:function(){loseRaw(1);dM(4);deltaF('zhou',20,'我把自己那份吃的掰了一半给他。');toast('老周 +20（'+band(S.rel.zhou)+'）');endExplore('wall')}},
     {n:3,verb:'沉默',text:'我攥紧手套，转身往回走。',hint:(lowMood()?'心情低落 · ':'')+'冷漠 · 关系负向',cost:'0 小时',negative:true,
-      fn:function(){var d=lowMood()?-16:-10;dM(-3);deltaF('zhou',d,'我攥紧手套，转身往回走。');toast('老周 '+d+'（'+band(S.rel.zhou)+'）');backHome('我离开了墙根')}},
+      fn:function(){var d=lowMood()?-16:-10;dM(-3);deltaF('zhou',d,'我攥紧手套，转身往回走。');toast('老周 '+d+'（'+band(S.rel.zhou)+'）');endExplore('wall')}},
     {n:4,verb:'追问',text:'你从哪儿来？谁在那栋楼里？',hint:disAsk?'我喘得说不出完整的话':(moodBlocked(true)?'心情太低，问不出口':'记者加成 · 解锁立场线索'),cost:'0 小时',positive:true,dis:disAsk||moodBlocked(true),
-      fn:function(){S.flags.asked=true;S.clues.push('陈九守着铁门，阿岚管物资');deltaF('zhou',5,'你从哪儿来？谁在那栋楼里？');toast('线索：陈九守铁门，阿岚管物资');backHome('我离开了墙根')}}
+      fn:function(){S.flags.asked=true;S.clues.push('陈九守着铁门，阿岚管物资');deltaF('zhou',5,'你从哪儿来？谁在那栋楼里？');toast('线索：陈九守铁门，阿岚管物资');endExplore('wall')}}
   ];
   var talent=PROF[S.prof].talent==='relationRead'?talentLine('察言观色','老周 '+(S.rel.zhou>=0?'+':'')+S.rel.zhou+'（'+band(S.rel.zhou)+'）'+(S.flags.injured?' · 我喘得说不出完整的话':'')):'';
   panel(narr+risk+moodCue()+talent+'<div class="opts">'+os.map(function(o){return opt(o.n,o.verb,o.text,o.fn,o.dis,o.hint,o.cost)}).join('')+'</div>');bind(os);
@@ -1557,11 +2150,115 @@ NODES.clinic=function(){
         dM(3);sfx('page-turn',{v:.4});
         var w=wildPick('废弃诊所 · 药柜');
         toast(bonus?('我认出了别人漏掉的药。草药 +'+got+'。'+(w?' '+w:'')):('草药 +'+got+'。'+(w?' '+w:'')));
-        backHome('我离开了诊所')}},
-    {n:2,verb:'返回',text:'这里太安静，我往回走。',cost:'0 小时',fn:function(){backHome('我什么也没带走')}}
+        endExplore('clinic')}},
+    {n:2,verb:'返回',text:'这里太安静，我往回走。',cost:'0 小时',fn:function(){endExplore()}}
   ];
   panel('<p class="narr sub">霜窗下面，药柜横倒在地。玻璃碎了一地，几只瓶子还完整地立在角落的箱子里——里面多是干枯的根茎。</p>'+
     (isDoc?talentLine('诊断','我一眼就分得出哪些还能用——别人未必有这个本事。'):'')+
+    '<div class="opts">'+os.map(function(o){return opt(o.n,o.verb,o.text,o.fn,o.dis,o.hint,o.cost)}).join('')+'</div>');bind(os);
+};
+
+/* 天黑后还在外面：60% 概率遇夜袭影子（R2-5：高概率而非必遇） */
+function maybeNightRaid(){
+  if(S.hour<DUSK_HOUR)return false;
+  if(roll('road_raid_'+S.loc+'_'+S.day)>=60)return false;
+  sfx('wolf-howl');
+  startCombat('shadow',{
+    img:PLACE[S.loc]?PLACE[S.loc].img:'car.png',
+    title:'路上的影子',
+    onWin:function(){toast('它退回白里去了。我继续走。');endExplore(S.loc)},
+    onLose:function(msg){toast(msg==='flee'?'我甩开了它。':'它追上来了。我挨了几下。');endExplore(S.loc)}
+  });
+  return true;
+}
+/* —— 探索收束面板（v2.13 系统 B）——
+   任何地点的任何动作结束后都进这里，由玩家自己选去向：
+   回家 / 去别处 / 留在此地 / 打开背包。不再被强制送回家。 */
+var FIELD_TEXT={
+  car:'后盖还翘着。我把它按下去，弹簧吱了一声。',
+  mall:'货架倒了一排，地上是踩碎的玻璃。',
+  school:'教室结了霜。课桌翻着，像有人在找什么。',
+  factory:'烟囱不再冒烟。工作台空了。',
+  clinic:'药柜倒在地上。玻璃碎了一地。',
+  hideout:'那扇透着微光的窗关上了。',
+  wall:'他没再看我。我把脚步放轻。',
+  zhou:'门在身后合上。屋里还有他炉子的余温。',
+  lan:'她把铁门推回去一半，留了一条缝。',
+  gate:'铁门半掩着。楼道里没有声音。',
+  forest:'林线在这里停住。再往外，白得没有边际。'
+};
+/* 地点专属「留在此地」：可重复的短动作 */
+var STAY={
+  forest:{verb:'再砍一会儿',text:'我换了个方向，继续砍。',hours:0,fn:function(){}},
+  hideout:{verb:'再歇一会儿',text:'我靠着墙根坐下来。',hours:0.5},
+  zhou:{verb:'再坐一会儿',text:'我把手放在炉子边上。',hours:0.5},
+  lan:{verb:'再聊两句',text:'我把围巾往上拉了拉。',hours:0.5}
+};
+NODES.field=function(){
+  var loc=S.loc,p=PLACE[loc];
+  if(!p){go('hub');return}
+  setStage(IMG+p.img,FIELD_TEXT[loc]||'白里的一条线。','探索 · '+p.name+' · '+clockStr(S.hour),true,false,false);
+  var done=allVisited();
+  var os=[];
+  os.push({n:1,verb:'回家',text:'我往回走。',
+    hint:'回程 '+fmtH(backHours(loc))+' 小时'+(lag()>0.05?'（身上有伤，走得慢）':''),
+    cost:'回程 '+fmtH(backHours(loc))+' 小时',positive:true,
+    fn:function(){returnHome('我回到避难所')}});
+  if(!done)os.push({n:2,verb:'去别处',text:'还有别的地方要去。',hint:'打开雪镇地图',cost:'按地点 0.5–2 小时',
+    fn:function(){go('map')}});
+  if(STAY[loc]){
+    var st=STAY[loc];
+    os.push({n:os.length+1,verb:st.verb,text:st.text,
+      hint:st.verb.indexOf('砍')>=0?'木材 +1 · 耗时 '+fmtH(chopHours())+' 小时':('耗时 '+fmtH(st.hours)+' 小时'),
+      cost:'耗时 '+fmtH(st.verb.indexOf('砍')>=0?chopHours():st.hours)+' 小时',
+      fn:function(){
+        if(st.verb.indexOf('砍')>=0)doChop();
+        else withTimeFlow(st.hours,loc==='zhou'?'warm':'cold',st.verb,function(){
+          if(loc==='hideout'){dT(3);dM(6)}
+          else if(loc==='zhou'){dT(4);dM(4)}
+          else if(loc==='lan'){dM(3)}
+        },function(){go('field')});
+      }});
+  }
+  os.push({n:os.length+1,verb:'打开背包',text:'我翻一下包。',hint:'看看还剩什么',cost:'0 小时',
+    fn:function(){go('bag')}});
+  var night=dangerousNight();
+  panel('<p class="narr sub">'+(FIELD_TEXT[loc]||'')+'</p>'+
+    (night?'<div class="risk"><div class="lbl">外面 · 温度</div><div class="txt">天黑透了。呼出的白气还没散开，手就僵了。再不回去，接下来会很难受。</div></div>':'')+
+    (done?'<p class="narr sub">能去的地方都去过了。天色不早了。</p>':'')+
+    '<div class="opts">'+os.map(function(o){return opt(o.n,o.verb,o.text,o.fn,o.dis,o.hint,o.cost,o.positive)}).join('')+'</div>');bind(os);
+};
+
+/* —— 林线（v2.13 决策 D）：砍柴点。产木材，绝不产食物。 —— */
+function chopHours(){
+  if(bagCountOf('chainsaw')&&(S.gear.charge.chainsaw||0)>0)return CHOP_TIME_SAW;
+  if(S.prof==='mechanic')return CHOP_TIME_MECH;
+  return CHOP_TIME;
+}
+function doChop(){
+  var saw=bagCountOf('chainsaw')&&(S.gear.charge.chainsaw||0)>0;
+  var h=chopHours();
+  withTimeFlow(h,'craft','砍柴',function(){
+    if(saw){S.gear.charge.chainsaw=Math.max(0,(S.gear.charge.chainsaw||0)-1);bagAdd('wood',1,'林线 · 砍柴');S.flags.forestCut=(S.flags.forestCut||0)+1}
+    else{bagAdd('wood',1,'林线 · 砍柴');S.flags.forestCut=(S.flags.forestCut||0)+1}
+    dM(saw?-1:-2);
+  },function(){toast('一根干枝折下来，扛在肩上。');go('field')});
+}
+NODES.forest=function(){
+  var p=PLACE.forest;
+  setStage(IMG+'forest.png','树还在站着，站着不动','探索 · 林线 · '+clockStr(S.hour),true,false,false);
+  var saw=bagCountOf('chainsaw')&&(S.gear.charge.chainsaw||0)>0;
+  var os=[
+    {n:1,verb:'砍柴',text:saw?'我拉动电锯。锯齿咬进木头，整棵树都在响。':'我抡起斧子，一下一下砍。',
+      hint:(saw?'耗时 '+fmtH(CHOP_TIME_SAW)+' 小时 · 电量 −1':'耗时 '+fmtH(chopHours())+' 小时')+' · 木材 +1 · 不产吃的',
+      cost:'耗时 '+fmtH(chopHours())+' 小时',
+      fn:function(){doChop()}},
+    {n:2,verb:'离开',text:'够了。我扛着柴往回走。',cost:'回程 '+fmtH(backHours('forest'))+' 小时',
+      fn:function(){endExplore('forest')}}
+  ];
+  panel('<p class="narr sub">镇子边缘那片没被雪埋住的针叶林。树还在站着，站着不动，也不暖和。</p>'+
+    '<p class="narr sub">地上散着几段被雪压断的干枝。这里能砍到柴，但柴不能吃——你得拿时间换火，再拿食物换时间。</p>'+
+    (saw?'<p class="narr sub">电锯还有电。'+(S.gear.charge.chainsaw||0)+' 格。</p>':'')+
     '<div class="opts">'+os.map(function(o){return opt(o.n,o.verb,o.text,o.fn,o.dis,o.hint,o.cost)}).join('')+'</div>');bind(os);
 };
 
@@ -1572,71 +2269,134 @@ function lootScene(key,title,scene,lines,opts){
     setStage(IMG+scene,title,'探索 · '+PLACE[key].name+' · '+clockStr(S.hour),true,false,false);
     var os=opts.map(function(o,i){
       var oid=key+':'+o.id,done=S.looted[oid];
+      var baseH=o.hours!=null?o.hours:(o.id==='back'?0:0.5);
+      var costTxt=done?'已搜过':(baseH>0?('耗时 '+fmtH(lootHoursPreview(baseH))+' 小时'):'');
       return{n:i+1,verb:o.verb,text:done?'这里我已经翻过一遍了。':o.text,
-        cost:done?'已搜过':'',dis:done,
-        fn:function(){if(S.looted[oid]){toast('这里已经被我翻过一遍了。');return}S.looted[oid]=true;o.fn()}};
+        cost:costTxt,dis:done,
+        fn:function(){
+          if(S.looted[oid]){toast('这里已经被我翻过一遍了。');return}
+          S.looted[oid]=true;
+          if(baseH<=0){o.fn();return}
+          /* 搜刮耗时：有撬棍 → 减半并磨损耐久 */
+          withTimeFlow(lootHours(baseH),'craft','搜刮 · '+PLACE[key].name,function(){
+            o.fn();
+          },function(){/* 动作内部自行决定去向 */});
+        }};
     });
     panel('<p class="narr sub">'+lines+'</p><div class="opts">'+os.map(function(o){return opt(o.n,o.verb,o.text,o.fn,o.dis,o.hint,o.cost)}).join('')+'</div>');bind(os);
   }
+}
+/* 预览搜刮耗时（不消耗耐久） */
+function lootHoursPreview(base){
+  if(bagCountOf('crowbar')&&(S.gear.dur.crowbar||0)>0)return Math.round(base*0.5*100)/100;
+  return base;
 }
 /* 野外采集判定：草药与皮革针线按概率获得 */
 function wildPick(src){
   var r=roll('wild_'+src+'_'+S.act);
   if(r<22){gainHerb(1,src);return '草药 +1'}
   if(r<32){gainLeather(1,src);return '皮革针线 +1'}
+  if(r<37){bagAdd('scrap',1,src);return '废料 +1'}
   return '';
+}
+/* 搜刮基础耗时：撬棍在手里 → 耗时减半，耐久 −1（没耐久的撬棍加速不了） */
+function lootHours(base){
+  if(bagCountOf('crowbar')&&(S.gear.dur.crowbar||0)>0){
+    S.gear.dur.crowbar=Math.max(0,(S.gear.dur.crowbar||0)-1);
+    return Math.round(base*0.5*100)/100;
+  }
+  return base;
+}
+/* 武器与弹药掉落分档：按地点概率抽取（v2.13 收紧） */
+var WEAPON_LOOT={
+  mall:[{id:'crowbar',p:35},{id:'rustypistol',p:3},{id:'ammo',p:8},{id:'gunparts',p:4}],
+  clinic:[{id:'gunparts',p:5},{id:'ammo',p:6}],
+  school:[{id:'crowbar',p:12},{id:'chainsaw',p:10},{id:'gunparts',p:4}],
+  factory:[{id:'chainsaw',p:25},{id:'crowbar',p:20},{id:'battery',p:12},{id:'gunparts',p:8},{id:'ammo',p:8}],
+  hideout:[{id:'crowbar',p:15},{id:'ammo',p:5}],
+  car:[{id:'crowbar',p:12},{id:'ammo',p:6}]
+};
+function resolveLoot(placeId,src){
+  var got=[];
+  /* 弹药：整把枪极稀有，子弹更稀有——子弹必须省着用 */
+  var list=WEAPON_LOOT[placeId]||[];
+  list.forEach(function(w){
+    if(roll('loot_'+placeId+'_'+w.id+'_'+S.act)>=w.p)return;
+    if(w.id==='ammo'){bagAdd('ammo',1,src);got.push('子弹 +1')}
+    else if(w.id==='battery'){bagAdd('battery',1,src);got.push('电池 +1')}
+    else if(w.id==='gunparts'){bagAdd('gunparts',1,src);got.push('枪械零件 +1')}
+    else{
+      if(bagCountOf(w.id))return;                      /* 同款武器只带一把 */
+      bagAdd(w.id,1,src);
+      if(w.id==='crowbar'){S.gear.dur.crowbar=ITEMS.crowbar.dur;got.push('撬棍')}
+      if(w.id==='chainsaw'){S.gear.charge.chainsaw=3+(roll('saw_charge_'+S.act)%4);got.push('电锯')}
+      if(w.id==='rustypistol')got.push('锈手枪');
+    }
+  });
+  return got.length?('找到：'+got.join('、')):'';
 }
 lootScene('mall','塌了一半的货架','mall.png',
   '卷帘门被人撬开又半掩回去。货架倒了一排，地上是踩碎的玻璃和几只还没开封的罐头。',
-  [{id:'shelf',verb:'搜货架',text:'我顺着货架一排排摸过去。',fn:function(){
+  [{id:'shelf',verb:'搜货架',text:'我顺着货架一排排摸过去。',hours:.25,fn:function(){
       gainRaw(2,'商场 · 货架');chg('part',1,'商场 · 货架');dM(2);sfx('snow-step');
       var w=wildPick('商场 · 货架');
-      toast(w?('找到一些食材和零件。'+w):'找到一些食材和零件。');backHome('我离开了商场')}},
-   {id:'locker',verb:'撬储物柜',text:'角落的柜子还锁着。我用撬棍别开。',fn:function(){
-      if(PROF[S.prof].name==='机械师'||PROF[S.prof].equip>=5){chg('tool',1,'商场 · 储物柜');chg('fuel',1,'商场 · 储物柜');
-        var w=wildPick('商场 · 储物柜');toast(w?('柜子里有工具和燃料。'+w):'柜子里有工具和燃料。')}
-      else{hurt(6);toast('柜子边缘割开了手。')}backHome('我离开了商场')}},
-   {id:'back',verb:'返回',text:'这里太大，太安静。我往回走。',fn:function(){backHome('我什么也没带走')}}]);
+      var g=resolveLoot('mall','商场 · 货架');
+      toast('找到一些食材和零件。'+(w||'')+(g||''));endExplore('mall')}},
+   {id:'locker',verb:'撬储物柜',text:'角落的柜子还锁着。我用撬棍别开。',hours:.5,fn:function(){
+      if(PROF[S.prof].name==='机械师'||PROF[S.prof].equip>=5){chg('tool',1,'商场 · 储物柜');
+        var fr=roll('mall_locker_fuel');
+        if(fr<20){chg('fuel',1,'商场 · 储物柜');toast('柜子里有工具，还有一小罐燃料。')}
+        else toast('柜子里有工具。');
+        var w=wildPick('商场 · 储物柜');if(w)toast(w);
+        var g=resolveLoot('mall','商场 · 储物柜');if(g)toast(g);}
+      else{hurt(6);toast('柜子边缘割开了手。');var g=resolveLoot('mall','商场 · 储物柜');if(g)toast(g);}
+      endExplore('mall')}},
+   {id:'back',verb:'返回',text:'这里太大，太安静。我往回走。',hours:0,fn:function(){endExplore()}}]);
 
 lootScene('school','结霜的课桌','school.png',
   '黑板空着。课桌翻倒，雪从破窗飘进来，在地板上积了薄薄一层。储物柜有一半还关着。',
-  [{id:'desk',verb:'翻课桌',text:'我在课桌抽屉里翻找。',fn:function(){
+  [{id:'desk',verb:'翻课桌',text:'我在课桌抽屉里翻找。',hours:.25,fn:function(){
       gainRaw(1,'学校 · 课桌');dM(2);sfx('page-turn',{v:.4});
-      var w=wildPick('学校 · 课桌');toast(w?('找到一点食材。'+w):'找到一点食材。');backHome('我离开了学校')}},
-   {id:'locker',verb:'开储物柜',text:'我一排排拉开柜门。',fn:function(){
+      var w=wildPick('学校 · 课桌');toast('找到一点食材。'+(w||''));endExplore('school')}},
+   {id:'locker',verb:'开储物柜',text:'我一排排拉开柜门。',hours:.5,fn:function(){
       var r=roll('school_locker');if(r<40){chg('tool',1,'学校 · 储物柜');toast('柜子里有把小工具。')}
       else if(r<75){chg('part',2,'学校 · 储物柜');toast('找到些能用的零件。')}
       else{hurt(5);toast('柜门弹开，划伤了手。')}
-      var w=wildPick('学校 · 储物柜');if(w)toast(w);backHome('我离开了学校')}},
-   {id:'back',verb:'返回',text:'这里没有活人的气息。我走开。',fn:function(){backHome('我什么也没带走')}}]);
+      var w=wildPick('学校 · 储物柜');if(w)toast(w);
+      var g=resolveLoot('school','学校 · 储物柜');if(g)toast(g);endExplore('school')}},
+   {id:'back',verb:'返回',text:'这里没有活人的气息。我走开。',hours:0,fn:function(){endExplore()}}]);
 
 lootScene('factory','停摆的车间','factory.png',
   '传送带死了。工作台上的老虎钳还夹着半截铁条，货架上堆着能拆的东西。',
-  [{id:'bench',verb:'拆工作台',text:'我把钳子和能用的工具卸下来。',fn:function(){
+  [{id:'bench',verb:'拆工作台',text:'我把钳子和能用的工具卸下来。',hours:.75,fn:function(){
       chg('tool',2,'工厂 · 工作台');chg('part',2,'工厂 · 工作台');dM(2);sfx('ice-crack',{v:.4});
-      toast('工具和零件到手。');backHome('我离开了工厂')}},
-   {id:'panel',verb:'翻配电箱',text:'我打开墙上的铁箱。',fn:function(){
-      var r=roll('factory_panel');if(r<55){chg('fuel',1,'工厂 · 配电箱');chg('part',1,'工厂 · 配电箱');toast('箱子里还留着燃料。')}
+      var g=resolveLoot('factory','工厂 · 工作台');
+      toast('工具和零件到手。'+(g||''));endExplore('factory')}},
+   {id:'panel',verb:'翻配电箱',text:'我打开墙上的铁箱。',hours:.5,fn:function(){
+      var r=roll('factory_panel');if(r<25){chg('fuel',1,'工厂 · 配电箱');chg('part',1,'工厂 · 配电箱');toast('箱子里还留着一点燃料。')}
       else{hurt(9);toast('一阵麻意顺着手臂上来。')}
-      var w=wildPick('工厂 · 配电箱');if(w)toast(w);backHome('我离开了工厂')}},
-   {id:'leather',verb:'翻皮料堆',text:'角落里堆着卷硬的皮子和几轴线。',fn:function(){
+      var w=wildPick('工厂 · 配电箱');if(w)toast(w);
+      var g=resolveLoot('factory','工厂 · 配电箱');if(g)toast(g);endExplore('factory')}},
+   {id:'leather',verb:'翻皮料堆',text:'角落里堆着卷硬的皮子和几轴线。',hours:.5,fn:function(){
       var r=roll('factory_leather');
       if(r<45){gainLeather(1,'工厂 · 皮料堆');toast('翻到一卷还够用的皮子和线。')}
       else if(r<70){gainHerb(1,'工厂 · 皮料堆');toast('皮子堆缝里长着些枯根，掰下来揣进兜里。')}
       else toast('只剩碎皮末，粘在铁锈上。');
-      backHome('我离开了工厂')}},
-   {id:'back',verb:'返回',text:'铁锈味太重。我退出去。',fn:function(){backHome('我什么也没带走')}}]);
+      var g=resolveLoot('factory','工厂 · 皮料堆');if(g)toast(g);
+      endExplore('factory')}},
+   {id:'back',verb:'返回',text:'铁锈味太重。我退出去。',hours:0,fn:function(){endExplore()}}]);
 
 lootScene('hideout','一点暖光','shelter-cold.png',
   '窗里透着一点光，不亮，却稳。门没锁。这里不像有人长住，倒像留给谁的。',
-  [{id:'rest',verb:'歇一会儿',text:'我坐下，把手伸到那点光里。',fn:function(){
+  [{id:'rest',verb:'歇一会儿',text:'我坐下，把手伸到那点光里。',hours:.5,fn:function(){
       dM(8);dT(3);S.flags.warmer=true;sfx('match-strike',{v:.3});
-      toast('缓过来一些。');backHome('我离开了藏身点')}},
-   {id:'cabinet',verb:'翻柜子',text:'我看看柜子里留了什么。',fn:function(){
+      toast('缓过来一些。');endExplore('hideout')}},
+   {id:'cabinet',verb:'翻柜子',text:'我看看柜子里留了什么。',hours:.5,fn:function(){
       var r=roll('hideout_cabinet');if(r<50){gainRaw(1,'藏身点 · 柜子');toast('柜子里有食材。');
         var w=wildPick('藏身点 · 柜子');if(w)toast(w);}
-      else{toast('柜子是空的。');var w=wildPick('藏身点 · 柜子');if(w)toast(w);}backHome('我离开了藏身点')}},
-   {id:'back',verb:'返回',text:'我不打扰这里。',fn:function(){backHome('我什么也没带走')}}]);
+      else{toast('柜子是空的。');var w=wildPick('藏身点 · 柜子');if(w)toast(w);}
+      var g=resolveLoot('hideout','藏身点 · 柜子');if(g)toast(g);endExplore('hideout')}},
+   {id:'back',verb:'返回',text:'我不打扰这里。',hours:0,fn:function(){endExplore()}}]);
 
 /* —— NPC 藏身点：老周住处 —— */
 NODES.zhou=function(){
@@ -1646,14 +2406,14 @@ NODES.zhou=function(){
     '<p class="narr sub">'+tone('zhou')+'</p>';
   var os=[
     {n:1,verb:'坐下',text:'我在炉子边坐下，没说话。',fn:function(){dM(6);dT(5);
-      deltaF('zhou',5,'我在他炉子边坐下，没说话。');toast('炉火烤着后背。');backHome('我离开了老周住处')}},
+      deltaF('zhou',5,'我在他炉子边坐下，没说话。');toast('炉火烤着后背。');endExplore('zhou')}},
     {n:2,verb:'留点东西',text:'我把随身的一点燃料放到门边。',fn:function(){
       if(S.res.fuel<=0){toast('我没有燃料可留。');return}
       chg('fuel',-1,'老周住处 · 留下燃料');dM(4);deltaF('zhou',12,'我留了一点燃料在他门边。');
-      toast('他把燃料收了，没道谢。');backHome('我离开了老周住处')}},
+      toast('他把燃料收了，没道谢。');endExplore('zhou')}},
     {n:3,verb:'查看柜子',text:'我朝墙角的柜子看了一眼。',fn:function(){
       if(f>=40){
-        if(S.looted['zhou:cabinet']){toast('柜子我已经翻过了。');backHome('我离开了老周住处');return}
+        if(S.looted['zhou:cabinet']){toast('柜子我已经翻过了。');endExplore('zhou');return}
         S.looted['zhou:cabinet']=true;
         gainRaw(1,'老周住处 · 柜子');
         /* 老周信任后，会把压箱底的针剂拿出来 */
@@ -1664,8 +2424,8 @@ NODES.zhou=function(){
           toast('柜里有吃的。他还从抽屉里摸出一支针剂。');
         }else toast('柜里有吃的。');
       }
-      else{toast('他挡在柜子前，摇了摇头。')}backHome('我离开了老周住处')}},
-    {n:4,verb:'告辞',text:'我站起来，把门带上。',fn:function(){backHome('我离开了老周住处')}}
+      else{toast('他挡在柜子前，摇了摇头。')}endExplore('zhou')}},
+    {n:4,verb:'告辞',text:'我站起来，把门带上。',fn:function(){endExplore('zhou')}}
   ];
   var talent=PROF[S.prof].talent==='relationRead'?talentLine('察言观色','老周 '+(f>=0?'+':'')+f+'（'+band(f)+'）'):'';
   panel(narr+moodCue()+talent+'<div class="opts">'+os.map(function(o){return opt(o.n,o.verb,o.text,o.fn)}).join('')+'</div>');bind(os);
@@ -1677,28 +2437,34 @@ NODES.lan=function(){
   var f=S.rel.lan;
   var narr='<p class="narr">门开了一条缝，她看了我一眼，把门拉大了一点。里面堆着分好的物资。</p>'+
     '<p class="narr sub">'+tone('lan')+'</p>';
+  var tradeUsed=(S.flags.fuelTradeDay===S.day)?(S.flags.fuelTradeCount||0):0;
   var os=[
-    {n:1,verb:'交换',text:'我拿出食材，指了指她的燃料。',fn:function(){
-      if(!hasRaw(1)||S.res.fuel<=0){toast('我拿不出能换的东西。');return}
-      loseRaw(1);chg('fuel',1,'阿岚据点 · 交换');dM(3);
-      deltaF('lan',5,'我和阿岚换了一点燃料。');toast('交换成了。');backHome('我离开了阿岚据点')}},
+    {n:1,verb:'交换',text:tradeUsed>=2?'她今天不再出燃料了。':'我拿出食材，指了指她的燃料。',
+      hint:tradeUsed>=2?'今日已交易 2 次':('食材 −1 · 燃料 +1 · 今日剩余 '+Math.max(0,2-tradeUsed)+' 次'),
+      dis:tradeUsed>=2,
+      fn:function(){
+        if(!hasRaw(1)){toast('我拿不出能换的东西。');return}
+        if((S.flags.fuelTradeDay===S.day?(S.flags.fuelTradeCount||0):0)>=2){toast('她今天不再出燃料了。');return}
+        loseRaw(1);chg('fuel',1,'阿岚据点 · 交换');dM(3);
+        S.flags.fuelTradeDay=S.day;S.flags.fuelTradeCount=(S.flags.fuelTradeDay===S.day?(S.flags.fuelTradeCount||0)+1:1);
+        deltaF('lan',5,'我和阿岚换了一点燃料。');toast('交换成了。');endExplore('lan')}},
     {n:2,verb:'求助',text:'我说明来意。她听着，没打断。',fn:function(){
       if(f>=40){
-        if(S.looted['lan:gift']){toast('她今天已经给过我东西了。');backHome('我离开了阿岚据点');return}
+        if(S.looted['lan:gift']){toast('她今天已经给过我东西了。');endExplore('lan');return}
         S.looted['lan:gift']=true;
         bagAdd('antibiotic',1,'阿岚据点 · 赠送');deltaF('lan',6,'她给了我一份抗生素。');
         toast('她递过来一支完整的针剂。');
       }
-      else{toast('她说，还不到那份交情。')}backHome('我离开了阿岚据点')}},
+      else{toast('她说，还不到那份交情。')}endExplore('lan')}},
     {n:3,verb:'换抗生素',text:'我用两份食材，跟她换一支针剂。',fn:function(){
       if(f>=40&&hasRaw(2)){
-        if(S.looted['lan:trade']){toast('她今天不再出货了。');backHome('我离开了阿岚据点');return}
+        if(S.looted['lan:trade']){toast('她今天不再出货了。');endExplore('lan');return}
         S.looted['lan:trade']=true;
         loseRaw(2);bagAdd('antibiotic',1,'阿岚据点 · 交易');deltaF('lan',3,'我和阿岚换了一支针剂。');
         toast('两份食材，换来一支针剂。');
       }
-      else toast('她摇头：要么关系再近些，要么东西再多些。');backHome('我离开了阿岚据点')}},
-    {n:4,verb:'道谢',text:'我点头，退回去。',fn:function(){dM(2);backHome('我离开了阿岚据点')}}
+      else toast('她摇头：要么关系再近些，要么东西再多些。');endExplore('lan')}},
+    {n:4,verb:'道谢',text:'我点头，退回去。',fn:function(){dM(2);endExplore('lan')}}
   ];
   var talent=PROF[S.prof].talent==='relationRead'?talentLine('察言观色','阿岚 '+(f>=0?'+':'')+f+'（'+band(f)+'）'):'';
   panel(narr+moodCue()+talent+'<div class="opts">'+os.map(function(o){return opt(o.n,o.verb,o.text,o.fn)}).join('')+'</div>');bind(os);
@@ -1721,16 +2487,28 @@ NODES.gate=function(){
       dis:moodBlocked(true),fn:function(){
       if(rr<p){S.flags.parleyOK=true;dM(8);deltaF('chen',35,'我把手套放下，说：我只是想找个地方过夜。');sfx('page-turn',{v:.4});toast('陈九让开了。他现在 '+band(S.rel.chen)+'。')}
       else{dM(-5);deltaF('chen',-20,'交涉失败，他更不信我了。');hurt(12);toast('交涉失败，激化成一次对峙。你受了伤。')}
-      backHome('我离开了铁门')}},
+      endExplore('gate')}},
     {n:2,verb:'威慑',text:'我抬了下撬棍，没往前走。',hint:S.prof==='police'?'警察 · 先手压场 +20%':'威吓 · 也可能激怒',cost:'含在往返时间内',fn:function(){
       var bonus=S.prof==='police'?20:0;
       if(rr<p+5+bonus){deltaF('chen',S.prof==='police'?12:8,'我抬了下撬棍，没往前走。');sfx('page-turn',{v:.4});toast(S.prof==='police'?'他先退了半步——那根撬棍还没举起来。':'他退了一步。')}
-      else{hurt(14);dM(-6);deltaF('chen',-15,'我抬了下撬棍，没往前走。');toast('他没退。你挨了一下。')}backHome('我离开了铁门')}},
+      else{hurt(14);dM(-6);deltaF('chen',-15,'我抬了下撬棍，没往前走。');toast('他没退。你挨了一下。')}endExplore('gate')}},
     {n:3,verb:'撤退',text:'我退回去，绕路走。',hint:(lowMood()?'心情低落 · ':'')+'保命 · 关系微变',cost:'0 小时',negative:true,fn:function(){
-      var d=lowMood()?-9:-3;dM(-2);deltaF('chen',d,'我退回去，绕路走。');toast('你绕开了铁门。');backHome('我离开了铁门')}},
-    {n:4,verb:'击杀',text:'我扑上去。',hint:'不可逆 · 触发霜痕',cost:'含在往返时间内',cls:'danger',negative:true,fn:function(){
-      S.flags.chenDead=true;dM(-25);forceRel('chen',-100,'我扑上去。');forceRel('lan',-40,'陈九死了。传闻会传开。');forceRel('zhou',15,'陈九死了。他少了个对头。');
-      S.diary.push('陈九。斧头落地，一声闷响。我没回头。');sfx('ice-crack',{v:.7});toast('陈九死了。霜痕不可抹除。');backHome('我离开了铁门')}}
+      var d=lowMood()?-9:-3;dM(-2);deltaF('chen',d,'我退回去，绕路走。');toast('你绕开了铁门。');endExplore('gate')}},
+    {n:4,verb:'击杀',text:'我扑上去。',hint:'不可逆 · 触发霜痕 · 回合制战斗',cost:'0 小时',cls:'danger',negative:true,fn:function(){
+      /* 击杀进入回合制战斗（v2.13 系统 E）——陈九 60 HP，比犬硬得多 */
+      startCombat('chen',{
+        img:'gate.png',title:'持斧的男人',
+        onWin:function(){
+          S.flags.chenDead=true;dM(-25);forceRel('chen',-100,'我扑上去。');forceRel('lan',-40,'陈九死了。传闻会传开。');forceRel('zhou',15,'陈九死了。他少了个对头。');
+          S.diary.push('陈九。斧头落地，一声闷响。我没回头。');sfx('ice-crack',{v:.7});toast('陈九死了。霜痕不可抹除。');
+          endExplore('gate');
+        },
+        onLose:function(msg){
+          if(msg==='flee'){dM(-3);deltaF('chen',-9,'我退回去，绕路走。');toast('你绕开了铁门。')}
+          else{dM(-6);deltaF('chen',-15,'我没打过他。');toast('他没退。你只能走。');hurt(8)}
+          endExplore('gate');
+        }
+      })}}
   ];
   panel(risk+moodCue()+talent+'<div class="opts">'+os.map(function(o){return opt(o.n,o.verb,o.text,o.fn,o.dis,o.hint,o.cost,o.cls)}).join('')+'</div>');bind(os);
 };
@@ -1757,16 +2535,29 @@ NODES.night=function(){
     {n:2,verb:'睡到天亮',text:'我把门闩上，一直睡到天亮。',hint:'推进到次日 08:00 · 寒冷加剧 · 夜袭判定',cost:'耗时 '+fmtH(nightH+8)+' 小时',
       fn:function(){withTimeFlow(nightH+8,'sleep','睡到天亮',function(){
         S.visited={mall:false,clinic:false,school:false,factory:false,hideout:false,car:false,wall:false,gate:false,zhou:false,lan:false};
-        dT(-5);dM(-6);S.fireLit=false;var g=sleepHeal(nightH+8);if(g>0)S.diary.push('睡了一整夜，醒来时身上没那么疼了。');
+        dT(-5);dM(-6);var g=sleepHeal(nightH+8);if(g>0)S.diary.push('睡了一整夜，醒来时身上没那么疼了。');
       },function(){doRaid(rr,raidChance,false);go('settle')})}}
   ];
   panel('<p class="narr">风开始敲窗户。这一局我走了 '+fmtH(S.timeLog.reduce(function(a,b){return a+b.h},0))+' 小时，天上早没有太阳了。</p>'+
     '<div class="risk"><div class="lbl">夜里 · 表情 + 语气</div><div class="txt">窗外那道影子贴着墙挪，脚步轻得像怕吵醒谁；停了一下，有人低低地笑了一声——不是冲我，是冲门里的灯。</div></div>'+
     '<div class="opts">'+os.map(function(o){return opt(o.n,o.verb,o.text,o.fn,o.dis,o.hint,o.cost)}).join('')+'</div>');bind(os);
 };
+/* 夜袭（v2.13 R2-5）：高概率而非必遇；命中则进入回合制战斗 */
 function doRaid(rr,chance,short){
-  if(rr<chance){sfx('wolf-howl');sfx('ice-crack',{v:.5});hurt(10);S.diary.push('夜里有人来过。我没看清。');
-    toast(S.fac.fence>0?'栅栏挡了一下，但窗外的影子贴着墙挪。':'夜袭：窗外的影子贴着墙挪。')}
+  if(rr<chance){
+    sfx('wolf-howl');sfx('ice-crack',{v:.5});
+    S.diary.push('夜里有人来过。我没看清。');
+    startCombat('shadow',{
+      img:S.fireLit?'shelter-warm.png':'shelter-cold.png',
+      title:'窗外的影子',
+      onWin:function(){toast('它退了。窗外只剩下风。');if(short)go('hub');else go('settle')},
+      onLose:function(msg){
+        if(msg==='flee'){toast('它没追。屋里暂时安全了。')}
+        else toast('它闯进来了。你只来得及挡一下。');
+        if(short)go('hub');else go('settle');
+      }
+    });
+  }
   else toast(short?'四个小时过去，屋外安静。':'一夜无梦。风敲着窗。');
 }
 
