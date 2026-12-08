@@ -767,11 +767,11 @@ function snap(){return{day:S.day,abs:absHour(S),T:S.T,H:S.H,Hmax:S.Hmax,S:S.S,M:
 /* ---------- 配置 ---------- */
 var IMG='img/';
 var PROF={
-  doctor:{name:'医生',quote:'脉搏 112，指尖发绀。我还记得怎么用这些词。',role:'【诊断】识别冻伤 ·【处置】抗生素回血加倍并让伤口收口 · 随身草药、绷带与针剂 · 燃料少',res:{fuel:2,food:3,tool:1,part:1},startBag:{herb:2,bandage:2,antibiotic:1},k:.4,bias:{zhou:10},talent:null,equip:0},
-  reporter:{name:'记者',quote:'我把它记下来。总得有人把它记下来。',role:'【追问】挖线索 ·【察言观色】读精确关系值+回溯 · 战斗弱',res:{fuel:3,food:2,tool:1,part:1,notes:2},startBag:{herb:1,bandage:1},k:.4,bias:{},talent:'relationRead',equip:0},
+  doctor:{name:'医生',quote:'脉搏 112，指尖发绀。我还记得怎么用这些词。',role:'【诊断】识别冻伤 ·【处置】抗生素回血加倍并让伤口收口',res:{fuel:2,food:3,tool:1,part:1},startBag:{herb:2,bandage:2,antibiotic:1},k:.4,bias:{zhou:10},talent:null,equip:0},
+  reporter:{name:'记者',quote:'我把它记下来。总得有人把它记下来。',role:'【追问】挖线索 ·【察言观色】读精确关系值',res:{fuel:3,food:2,tool:1,part:1,notes:2},startBag:{herb:1,bandage:1},k:.4,bias:{},talent:'relationRead',equip:0},
   mechanic:{name:'机械师',quote:'炉子还活着。人不一定。',role:'【拆解】搜刮产出+ ·【修复】省燃料 · 工具多、药品少',res:{fuel:3,food:3,tool:2,part:3},startBag:{herb:1,bandage:1},k:.4,bias:{lan:10},talent:null,equip:5},
-  survivor:{name:'普通幸存者',quote:'冷。我先把围巾往上拉了拉。',role:'【隐忍】撤退不惊动 ·【共情】通用交涉 · 传导摆动大(k=0.5)',res:{fuel:3,food:3,tool:1,part:2,keepsake:1},startBag:{herb:1,bandage:1},k:.5,bias:{},talent:null,equip:0},
-  police:{name:'警察',quote:'他右手一直揣在怀里，距离三步。我看人先看手。',role:'【威慑】先手压场 ·【恶意感知】读精确攻击概率 · 读不到关系值',res:{fuel:3,food:3,tool:1,part:1,baton:1},startBag:{herb:1,bandage:1},k:.4,bias:{zhou:5,chen:-5},talent:'threatRead',equip:5}
+  survivor:{name:'普通幸存者',quote:'“好冷。”,随后他下意识把围巾往上拉了拉。',role:'【隐忍】撤退不惊动 ·【共情】通用交涉',res:{fuel:3,food:3,tool:1,part:2,keepsake:1},startBag:{herb:1,bandage:1},k:.5,bias:{},talent:null,equip:0},
+  police:{name:'警察',quote:'他右手一直揣在怀里，距离三步。我看人先看手。',role:'【威慑】先手压场 ·【恶意感知】读精确攻击概率',res:{fuel:3,food:3,tool:1,part:1,baton:1},startBag:{herb:1,bandage:1},k:.4,bias:{zhou:5,chen:-5},talent:'threatRead',equip:5}
 };
 var NPC={zhou:{name:'老周',group:'G1'},man:{name:'小满',group:'G1'},chen:{name:'陈九',group:'G2'},lan:{name:'阿岚',group:'G2'}};
 var EDGE={zhou:[['man',.8,1],['chen',.7,-1]],man:[['zhou',.8,1]],chen:[['zhou',.7,-1],['lan',.8,1]],lan:[['chen',.8,1]]};
