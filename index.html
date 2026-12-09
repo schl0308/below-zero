@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>零度以下 · 第一日 Demo（立体场景版）</title>
+<title>零度以下 · BELOW ZERO · v0.2.0</title>
 <style>
 :root{
   --bg:#05070a; --panel:#0e1418; --panel2:#141c22; --ink:#f0f3f5; --ink2:#b9c4cc; --ink3:#83909a; --ink4:#5a666f;
@@ -484,6 +484,95 @@ body.warm .stage::after{opacity:.1}
   transition:all .4s var(--ease);z-index:80;max-width:88vw;text-align:center;box-shadow:0 8px 30px rgba(0,0,0,.6)}
 .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
 
+/* ============ v2.15：开始画面 / 游戏记录 / 成就 / 设置 ============
+   视觉身份沿用美术圣经 v1.0：黑底白描、极简、冷。
+   菜单页统一 body.mode-menu（隐藏顶栏与 HUD）；
+   标题页叠加 body.mode-title（隐藏场景舞台与正文区）。 */
+body.mode-menu{padding-top:0}
+body.mode-menu .topbar,body.mode-menu #hudFixed{display:none}
+/* 菜单页不显示资源条与背包条：这两个属于「当前这一局」，
+   而记录/成就/设置是跨局的页面——从一局结束时切过来会残留上一局的
+   炉火/燃料/背包（背包格还能点，会把人带进背包页）。 */
+body.mode-menu .resbar,body.mode-menu .bagbar{display:none}
+body.mode-title #stage,body.mode-title .main{display:none}
+/* 全局键盘焦点态（美术圣经 §9：焦点必须可见） */
+:focus-visible{outline:1px solid var(--frost);outline-offset:2px}
+
+/* —— 开始画面（title）：整屏覆盖层 —— */
+#title{position:fixed;inset:0;z-index:40;display:none;overflow-y:auto;background:#0F1B26;
+  background-image:radial-gradient(ellipse 72% 56% at 50% 30%,rgba(143,169,186,.10),transparent 72%),
+                   linear-gradient(180deg,#0a1119 0%,#05070a 100%)}
+body.mode-title #title{display:block;animation:titleIn .55s var(--ease)}
+@keyframes titleIn{from{opacity:0}to{opacity:1}}
+/* 插画层：加载成功才淡入；失败由 onerror 移除，露出下面的 CSS 渐变底。
+   不叠 filter——图已是纯无彩且已调好（美术 §7.1）。 */
+.tbg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center;z-index:0;
+  opacity:0;visibility:hidden;transition:opacity .9s var(--ease)}
+.tbg.on{opacity:1;visibility:visible}
+/* 暗化遮罩：
+   · 横屏 16:9 —— 美术 §7.2 实测图本身已调好（标题区霜白最差 5.3:1、菜单区 4.8:1），
+     全局加罩会压平雪原层次，故只给「最底部版本细字」留一条窄带。
+   · 竖屏 / 窄屏 —— 底部雪原亮度 79–105，霜白在其上仅 1.2:1–2.4:1，必须加罩；
+     用美术 §7.2 验算过的渐变（逐档 ≥5.8:1，达 AA）。 */
+.tscrim{position:absolute;inset:0;z-index:1;pointer-events:none;
+  background:linear-gradient(to top,rgba(15,27,38,.78) 0%,rgba(15,27,38,.58) 3.5%,rgba(15,27,38,.20) 6%,transparent 9%)}
+@media (max-aspect-ratio:1/1){
+  .tscrim{background:linear-gradient(180deg,
+    rgba(15,27,38,.72) 0%,rgba(15,27,38,.58) 45%,
+    rgba(15,27,38,.34) 68%,rgba(15,27,38,.62) 100%)}
+}
+.tinner{position:relative;z-index:2;min-height:100%;max-width:1000px;margin:0 auto;padding:0 24px 14px;
+  display:flex;flex-direction:column}
+/* L2 标题区（画面上方留白区，靠 text-shadow 获得可读性，不加底色块） */
+.thead{padding-top:min(13vh,118px);text-align:center}
+.tlogo{font-family:var(--serif);font-size:clamp(30px,5vw,46px);letter-spacing:.3em;text-indent:.3em;
+  color:#DCE6EC;font-weight:400;line-height:1.3;text-shadow:0 2px 20px rgba(0,0,0,.9)}
+.ten{font-family:var(--mono);font-size:10px;letter-spacing:.2em;color:#DCE6EC;margin-top:14px;
+  text-shadow:0 2px 12px rgba(0,0,0,.9)}
+.tline{font-family:var(--serif);font-size:14.5px;line-height:1.9;color:#DCE6EC;margin-top:20px;
+  text-shadow:0 2px 16px rgba(0,0,0,.9)}
+/* L3 菜单按钮组（垂直 4 个，居中，位于中下部——避开前景亮雪原） */
+.tmenu{margin-top:min(9vh,80px);margin-left:auto;margin-right:auto;
+  max-width:310px;display:flex;flex-direction:column;gap:10px}
+.tmenu .bigbtn{margin:0}
+.mbtn{display:block;width:100%;max-width:310px;margin:0 auto;padding:13px 14px;
+  background:transparent;border:1px solid var(--line);color:#DCE6EC;
+  font-family:var(--mono);font-size:11px;letter-spacing:.16em;cursor:pointer;
+  transition:all .3s var(--ease)}
+.mbtn:hover{border-color:var(--frost);color:#fff}
+.mbtn:active{transform:translateY(1px);border-color:var(--line)}
+.mbtn:focus-visible{outline:1px solid var(--frost);outline-offset:2px}
+/* L4 底部版本细字（霜白：底部是前景亮雪原，灰霭在其上只有 2.9:1，达不到 AA） */
+.tfoot{margin-top:auto;text-align:center;font-family:var(--mono);font-size:9px;letter-spacing:.16em;
+  color:#DCE6EC;text-shadow:0 2px 10px rgba(0,0,0,.9)}
+
+/* —— 菜单页副标 —— */
+.msub-row{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin-bottom:10px}
+.msub{font-family:var(--mono);font-size:10px;letter-spacing:.2em;color:var(--ink3)}
+
+/* —— 成就列表 —— */
+.achlist{margin-top:10px;border-top:1px solid var(--line2)}
+.achrow{padding:11px 0;border-bottom:1px solid var(--line2)}
+.achrow.locked{border-bottom-style:dashed;border-bottom-color:rgba(255,255,255,.05)}
+.ach-h{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
+.achrow .an{font-family:var(--serif);font-size:15px;color:var(--ink);letter-spacing:.06em}
+.achrow.locked .an{color:var(--ink4)}
+.achrow .am{font-family:var(--mono);font-size:9px;letter-spacing:.12em;color:var(--frost)}
+.achrow.locked .am{color:var(--ink4)}
+.achrow .ax{font-family:var(--serif);font-size:13.5px;line-height:1.75;color:var(--ink2);margin-top:5px}
+.achrow.locked .ax{color:var(--ink4)}
+
+/* 记录行：沿用 .srow 的骨架与入场合奏，但只做位移、透明度不参与动画——
+   记录页的内容本身就是这些行，一旦入场动画没跑（动画时钟停摆 / 被跳过），
+   整页就会看起来是空的。位移动画保证任何情况下内容都看得见。 */
+.srow.rrow{opacity:1;animation:rowIn .55s var(--ease) both}
+@keyframes rowIn{from{transform:translateY(7px)}to{transform:none}}
+
+@media(max-width:640px){
+  .tmenu{max-width:none}
+  .tlogo{letter-spacing:.24em;text-indent:.24em}
+}
+
 @media(max-width:640px){
   body{padding-top:40px}
   .hud-fixed{gap:9px;padding:5px 10px;min-height:40px;flex-wrap:wrap}
@@ -501,6 +590,7 @@ body.warm .stage::after{opacity:.1}
 </style>
 </head>
 <body>
+<div id="title"></div>
 <div class="hud-fixed" id="hudFixed"></div>
 <div class="hudtip" id="hudTip"></div>
 <div class="timeveil" id="timeveil">
@@ -609,9 +699,260 @@ var AUDIO=(function(){
     growl:function(){growl()},
     setAmb:function(on){ambOn=!!on;if(ambOn)start();ramp();return ambOn},
     isAmbOn:function(){return ambOn},
+    isSfxOn:function(){return sfxOn},
+    setSfx:function(on){sfxOn=!!on;return sfxOn},
     toggleAmb:function(){return AUDIO.setAmb(!ambOn)},toggleSfx:function(){sfxOn=!sfxOn;return sfxOn}
   };
 })();
+
+/* ============================================================
+   持久化层（v2.15）—— localStorage
+   键名规范：bz: 前缀（作品命名空间） + 主体 + :v1（数据结构版本）
+     bz:records:v1 → {version:1, items:[...]}          游戏记录，最新在下标 0，上限 10
+     bz:achieve:v1 → {version:1, unlocked:{id:ms}}      成就解锁
+     bz:pref:v1    → {version:1, amb:bool, sfx:bool}   偏好（环境音 / 音效）
+   纪律：读不到 / 解析失败 / 结构不符 → 按空数据处理，不报错、不阻断游戏；
+        隐私模式或 file:// 禁用存储 → 降级为内存对象，游戏照常可玩。
+   本作没有中途存档（用户没要求），这里只存「局记录」「里程碑」与「偏好」。
+   ============================================================ */
+var APP_VERSION='0.2.0';          // 版本号唯一常量：标题页页脚 / 设置页 / <title> 三处共用
+var KEY={records:'bz:records:v1',achieve:'bz:achieve:v1',pref:'bz:pref:v1'};
+var RECORDS_MAX=10;               // 只留最近十局，超出丢弃最旧的
+var _memLS={};                    // 无存储环境（测试桩 / 无痕模式）下的内存兜底
+var _memRaw={};                   // 迁移用的原始字符串兜底
+var _lsBroken=false;              // localStorage 不可用/写入失败 → 全程走内存
+function lsGet(key,def){
+  try{
+    if(_lsBroken||typeof localStorage==='undefined'||!localStorage)return (key in _memLS)?_memLS[key]:def;
+    var raw=localStorage.getItem(key);
+    if(raw==null)return def;      // localStorage 可用 → 它是唯一事实源（内存副本只是兜底）
+    var v=JSON.parse(raw);
+    return (v&&typeof v==='object'&&!Array.isArray(v))?v:def;
+  }catch(e){return (key in _memLS)?_memLS[key]:def}
+}
+function lsSet(key,val){
+  _memLS[key]=val;
+  try{
+    if(typeof localStorage==='undefined'||!localStorage){_lsBroken=true;return false}
+    localStorage.setItem(key,JSON.stringify(val));return true;
+  }catch(e){_lsBroken=true;return false}
+}
+function lsDel(key){
+  delete _memLS[key];delete _memRaw[key];
+  try{if(typeof localStorage==='undefined')return false;localStorage.removeItem(key);return true}catch(e){return false}
+}
+function lsGetRaw(key){
+  try{
+    if(typeof localStorage==='undefined')return (key in _memRaw)?_memRaw[key]:null;
+    return localStorage.getItem(key);
+  }catch(e){return (key in _memRaw)?_memRaw[key]:null}
+}
+/* 一次性迁移：把旧键转成新键后删掉旧键（幂等——新键已存在就不再转）。
+   将来升 v2 时，在这里检测「存在 v1 且不存在 v2」并做同样的事。 */
+function migrate(){
+  try{
+    var oldR=lsGetRaw('bz.records.v1');
+    if(oldR){
+      if(!lsGet(KEY.records,null)){
+        var arr=null;try{arr=JSON.parse(oldR)}catch(e){arr=null}
+        if(Array.isArray(arr)&&arr.length){var st=recordStore();st.items=arr.slice(0,RECORDS_MAX);lsSet(KEY.records,st)}
+      }
+      lsDel('bz.records.v1');
+    }
+    var oldA=lsGetRaw('bz.achieve.v1');
+    if(oldA){
+      if(!lsGet(KEY.achieve,null)){
+        var o=null;try{o=JSON.parse(oldA)}catch(e){o=null}
+        var un=(o&&typeof o.unlocked==='object'&&o.unlocked)?o.unlocked:((o&&typeof o==='object'&&!Array.isArray(o))?o:null);
+        if(un&&Object.keys(un).length){var as=achieveStore();as.unlocked=un;lsSet(KEY.achieve,as)}
+      }
+      lsDel('bz.achieve.v1');
+    }
+  }catch(e){}
+}
+/* —— 记录 —— */
+function recordStore(){
+  var st=lsGet(KEY.records,null);
+  if(!st||typeof st!=='object'||Array.isArray(st))return {version:1,items:[]};
+  if(!Array.isArray(st.items))st.items=[];
+  st.version=1;return st;
+}
+function readRecords(){
+  var items=recordStore().items||[],out=[];
+  for(var i=0;i<items.length&&out.length<RECORDS_MAX;i++){
+    var r=items[i];
+    if(!r||typeof r!=='object')continue;
+    out.push({
+      playedMs:Math.max(0,Math.round(Number(r.playedMs)||0)),
+      days:Math.max(0,Math.round(Number(r.days)||0)),
+      prof:typeof r.prof==='string'?r.prof:'',
+      ending:typeof r.ending==='string'?r.ending:'',
+      ts:Math.round(Number(r.ts)||0)
+    });
+  }
+  return out;
+}
+var _recWritten=false;            // 一局只写一次（幂等保护），newGame() 里复位
+function writeRecord(endingKey){
+  if(_recWritten)return false;
+  if(!S||!S.prof)return false;   // 还没选职业就不算一局
+  _recWritten=true;
+  var st=recordStore(),items=st.items||[];
+  /* days 语义（v2.15 补正）：存的是「存活的完整天数」= 结算时的 S.day − 1。
+     第 1 天结算 = 0 天（当天开始、当天结束，不算活过一天）；
+     活到第 2 天结束 = 1 天；第 3 天结束 = 2 天。
+     只改记录层的口径——S.day 自身的语义（游戏内第几天）不动，
+     endingKey / flags.ended / any_ending 的判定也不动。 */
+  items.unshift({playedMs:playedMs(),days:Math.max(0,S.day-1),prof:S.prof,ending:endingKey||'dawn',ts:Date.now()});
+  if(items.length>RECORDS_MAX)items.length=RECORDS_MAX;
+  st.version=1;st.items=items;
+  return lsSet(KEY.records,st);
+}
+/* —— 成就 —— */
+function achieveStore(){
+  var st=lsGet(KEY.achieve,null);
+  if(!st||typeof st!=='object'||Array.isArray(st))return {version:1,unlocked:{}};
+  if(!st.unlocked||typeof st.unlocked!=='object'||Array.isArray(st.unlocked))st.unlocked={};
+  st.version=1;return st;
+}
+/* —— 偏好 —— */
+function prefStore(){
+  var st=lsGet(KEY.pref,null);
+  if(!st||typeof st!=='object'||Array.isArray(st))return {version:1,amb:true,sfx:true};
+  return {version:1,amb:st.amb!==false,sfx:st.sfx!==false};
+}
+function savePref(){return lsSet(KEY.pref,{version:1,amb:AUDIO.isAmbOn(),sfx:AUDIO.isSfxOn()})}
+
+/* ============================================================
+   成就（v2.15）—— 8 个里程碑
+   定义内联自 design/gdd/v2.15-achievements.json（单一事实源在 JSON，
+   这里是它的编译结果：改 JSON → 同步这里）。
+   判定 = 快照 + 路径/算子最小 DSL；算子集 truthy / eq / ne / gte / lte。
+   触发点 = 节点入口（go 渲染完任意节点后）统一判定；
+            结局页写记录前再显式调一次（顺序由结局页控制）。
+   ============================================================ */
+var ACHIEVEMENTS=[
+  {id:'first_fire',name:'第一簇火',
+   hint:'火柴划着的那一下，我把手凑过去烤了烤。屋里第一次不只是冷。',
+   lockedHint:'屋里只有冷。总得有个地方能点着。',
+   cond:{require:[{path:'fireLit',op:'eq',value:true}]}},
+  {id:'split_wood',name:'一炉柴',
+   hint:'我把干枝劈成能塞进炉膛的段，手上扎了木刺。那炉子后来烧了整晚。',
+   lockedHint:'炉子空着。要烧起来，得先有能烧的东西。',
+   cond:{require:[{path:'flags.crafted.charcoal',op:'truthy'}]}},
+  {id:'forest_line',name:'林线',
+   hint:'我走到了白的地尽头，把一根干枝扛回来。树还站着，站着不动。',
+   lockedHint:'镇子边上那片树还站着的地方，我还没去过。',
+   cond:{require:[{path:'flags.forestCut',op:'gte',value:1}]}},
+  {id:'made_bandage',name:'草药和纱布',
+   hint:'草药捣烂敷在纱布上，药味隔着布渗出来。伤口会收口——不是靠忍。',
+   lockedHint:'有些伤，光靠自己扛不过去。',
+   cond:{require:[{path:'flags.crafted.herbalbandage',op:'truthy'}]}},
+  {id:'made_torch',name:'六十 分钟的光',
+   hint:'木棍上缠着浸了油的布条。点着以后，路上有光，夜里也少一样东西跟着我。',
+   lockedHint:'黑着走夜路，不是什么好主意。',
+   cond:{require:[{path:'flags.crafted.torch',op:'truthy'}]}},
+  {id:'made_pistol',name:'铁皮卷的枪管',
+   hint:'枪管是铁皮卷的，握把缠着布条。第一枪打出去，声音比我预想的大。',
+   lockedHint:'有些门，不敲是开不了的。',
+   cond:{require:[{path:'flags.crafted.pistol',op:'truthy'}]}},
+  {id:'killed_dog',name:'车边的动静',
+   hint:'它不动了。我从车边站起来，没回头数它还有几次呼吸。',
+   lockedHint:'车那边有动静，我还没敢靠近。',
+   cond:{require:[{path:'flags.dogDead',op:'eq',value:true}]}},
+  {id:'any_ending',name:'写到最后一行',
+   hint:'字越写越歪，最后一行还是写完了。这一页留在这儿。',
+   lockedHint:'我还没走到能写完的地方。',
+   cond:{require:[{path:'flags.ended',op:'eq',value:true}]}}
+];
+/* 结局 key → 中文显示名（存 key，不存中文名：key 稳定，文案可改写） */
+var END_NAMES={dead:'死亡',frozen:'失温',starve:'饿毙',chenDead:'铁门之后',
+  parley:'炉边的位置',giveup:'放下',dawn:'又一个清晨'};
+function getPath(o,p){
+  return String(p).split('.').reduce(function(a,k){return (a==null)?undefined:a[k]},o);
+}
+function condOk(req,snap){
+  for(var i=0;i<req.length;i++){
+    var r=req[i],v=getPath(snap,r.path);
+    if(r.op==='truthy'){if(!v)return false}
+    else if(r.op==='eq'){if(v!==r.value)return false}
+    else if(r.op==='ne'){if(v===r.value)return false}
+    else if(r.op==='gte'){if(!(v>=r.value))return false}
+    else if(r.op==='lte'){if(!(v<=r.value))return false}
+  }
+  return true;
+}
+/* 结局 key：纯函数，优先级与 NODES.ending 的分支链逐条对齐
+   dead → frozen → starve → chenDead → parley → giveup → dawn。
+   ★ 注意：局中调用会返回 'dawn'（非空），所以「本局是否已结束」不能用
+     endingKey 判定——那条判定用独立的 S.flags.ended 标志（局中恒 false，
+     结算时恒 true），与结局种类完全解耦。 */
+function endingKey(s){
+  if(!s)return '';
+  var fl=s.flags||{};
+  if(s.dead)return 'dead';
+  if(s.T<=0)return 'frozen';
+  if(satietyBand(s.S).id==='haggard'&&s.H<20)return 'starve';
+  if(fl.chenDead)return 'chenDead';
+  if(fl.parleyOK)return 'parley';
+  if(fl.gaveUp)return 'giveup';
+  return 'dawn';
+}
+/* 快照：每次判定时现场生成，不缓存。路径指向的是快照的 key，不是 S 的路径。 */
+function achieveSnapshot(endingOverride){
+  var s=S||{};
+  return {day:s.day,hour:s.hour,
+    temp:s.T,hp:s.H,hpmax:s.Hmax,satiety:s.S,mood:s.M,
+    dead:!!s.dead,fireLit:!!s.fireLit,
+    flags:s.flags||{},fac:s.fac||{},rel:s.rel||{},
+    res:s.res||{},bag:s.bag||[],gear:s.gear||{},
+    endingKey:(endingOverride!=null)?endingOverride:endingKey(s)};
+}
+/* 用户在设置页主动「清除全部记录与成就」后，本次会话不再自动回填成就。
+   ——只跳过一次判定是不够的：S 的状态没变，下一次切页还会再解锁一次。
+   语义上「清除全部成就」= 用户说「我不要这些了」，所以锁到本次会话结束；
+   newGame() 会复位它（新一局 = 重新开始正常追踪）。 */
+var _achieveDisabled=false;
+function checkAchievements(endingOverride){
+  if(_achieveDisabled)return [];     // 用户主动清除后，本次会话不再往回填
+  var newly=[];
+  try{
+    var st=achieveStore(),un=st.unlocked,snap=achieveSnapshot(endingOverride),now=Date.now();
+    for(var i=0;i<ACHIEVEMENTS.length;i++){
+      var d=ACHIEVEMENTS[i];
+      if(!d||!d.id||un[d.id])continue;
+      var req=(d.cond&&d.cond.require)||[];
+      if(!condOk(req,snap))continue;
+      un[d.id]=now;newly.push(d);
+    }
+    if(newly.length){st.version=1;st.unlocked=un;lsSet(KEY.achieve,st)}
+  }catch(e){return []}
+  for(var j=0;j<newly.length;j++)toast('我在页边添了一笔：'+newly[j].name);
+  return newly;
+}
+function unlockedCount(){
+  var un=achieveStore().unlocked,n=0;
+  for(var i=0;i<ACHIEVEMENTS.length;i++)if(un[ACHIEVEMENTS[i].id])n++;
+  return n;
+}
+
+/* ============================================================
+   现实游玩时长（v2.15）
+   口径：点「开始游戏」→ 本局结算，之间的真实墙钟毫秒（S.realStart 差值）。
+   ★ 局限：中途刷新页面会丢（本作没有中途存档，用户没要求）。
+   ============================================================ */
+function playedMs(){if(!S||!S.realStart)return 0;return Math.max(0,Date.now()-S.realStart)}
+/* 统一口径：不到一分钟 → 「不到一分钟」；否则按分钟取整 */
+function fmtPlayed(ms){
+  if((ms||0)<60000)return '不到一分钟';
+  return Math.round((ms||0)/60000)+' 分钟';
+}
+/* HTML 转义：记录来自 localStorage，不能直接塞进 innerHTML */
+function esc(s){
+  return String(s==null?'':s).replace(/[&<>"']/g,function(c){
+    return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];
+  });
+}
 
 /* ---------- 工具 ---------- */
 function hash(s){var h=5381;for(var i=0;i<s.length;i++)h=((h<<5)+h+s.charCodeAt(i))|0;return(h>>>0)}
@@ -645,6 +986,27 @@ function ambientTemp(){
 }
 function dangerousNight(){return !!S.loc&&outdoorTemp()<=TEMP_LIFE_DANGER}
 function absHour(s){return (s.day-1)*24+s.hour}                 // 连续小时，方便跨日插值
+/* ---------- 睡眠时段（v2.15）----------
+   用户实机反馈：「一觉睡到天亮会睡 30 多个小时，睡过一整天」。
+   根因是「睡到天亮」的时长写死成 nightH+8（只对 18:00 上床成立），
+   再乘 actionCost() 倍率，最坏能推进 60 小时。这里改成【时段自适应】：
+   睡多久 = 距离下一个目标时刻还有多久，醒来必定落在那个整点。 */
+function isNightNow(){return S.hour>=DUSK_HOUR||S.hour<8}     // 夜间：入夜后～次日天亮前
+function hoursToDawn(){return S.hour<8?(8-S.hour):(32-S.hour)} // 距下一个 08:00 还有几小时
+function hoursToDusk(){return (S.hour>=8&&S.hour<DUSK_HOUR)?(DUSK_HOUR-S.hour):0} // 距今天 18:00
+/* 醒来时刻钉到整点（兜底）。正常情况下 q10 的 1/6 小时刻度能自然落点，
+   这里只防意外：先把「该不该跨日」判掉，再把小时数钉死。
+   ⚠ v2.16 加固：advance() 之后 S.hour 可能已经【越过】目标时刻——
+     例如 noCost 失效时实际推进了 20.3 小时（22:00 → 次日 18:18），
+     这时只把 hour 钉成 8 会让【日期倒退】：睡了一夜多，醒来却还是前一天。
+     所以要比一次「目标时刻是否已被跨过」：推进后的时刻晚于目标时刻，
+     说明这一觉已经睡过了那个整点，天数要补一天。
+     正常路径（noCost 生效）恒不触发这条：推进后正好落在目标整点上。 */
+function snapHour(v){
+  if(v>=24){v-=24;S.day++}
+  if(S.hour>v)S.day++;      // 推进时已经越过目标时刻 → 补一天
+  S.hour=v;
+}
 /* ---------- 时长显示（v2.14 系统 H）：10 分钟粒度 ----------
    内部仍用「小时」浮点；对外一律按整十分钟呈现：
      30 分钟 → 「30 分钟」　60 → 「一小时」　70 → 「一小时十分钟」　90 → 「一个半小时」 */
@@ -708,8 +1070,23 @@ var FIRE_LIGHT_H=0.5;        // 引燃炉火：30 分钟
 var FIRE_FEED_H=1/6;         // 添柴：10 分钟
 var BUILD_MIN=90;            // 建造一件设施：90 分钟
 var TORCH_BURN_MIN=60;       // 火把点燃后能烧 60 分钟
+                              /* v2.16 收口：这个常量不再与屋里夜袭耦合。
+                                 早期版本靠它让「屋里火把减益」恒不成立（60 分钟 < 床上最短一觉 1 小时），
+                                 那属于把设计事实寄托在无关常量上，已改为在 raidChanceBed() 里直接不看火把。
+                                 现在 TORCH_BURN_MIN 只影响【路上的照明时长与路上夜袭减益】。 */
 var TORCH_HEAT=0.8;          // 火把每小时回升的体感点数
-var TORCH_RAID_CUT=30;       // 火把点着时，夜里遇袭概率下降的百分点
+  var TORCH_RAID_CUT=20;       // 火把点着时，【路上】遇袭概率下降的百分点（v2.15：30 → 20）
+                              /* ⚠ v2.16 定案：这条减法【只对路上生效】（规格 §3.2.1）。
+                                 旧注释写的「床上/路上统一使用」已作废 —— 床上那条分支已从
+                                 raidChanceBed() 里整个删除（火把在屋里恒不生效，用户拍板）。
+                                 路上是真有效的：两处路上触发点都在动作时刻取样，火把在手里还亮着。 */
+/* —— 夜袭概率（v2.15，用户 2026-12-08 实机反馈「夜晚狼袭概率太高」后拍板）——
+   原值：床上无围栏 40% / 有围栏 20%；路上 60%。用户拍板后下调。
+   ⚠ 这里写的只是【标称概率】。真正的命中率还取决于取样方式——
+   见 rollRaidBed / rollRaidRoad：roll id 必须带变化量，否则实际概率是 0% 或 100%。 */
+var RAID_BED=20;             // 床上夜袭（无围栏）
+var RAID_BED_FENCE=8;        // 床上夜袭（有围栏）
+var RAID_ROAD=30;            // 路上夜袭
 
 /* ========== 属性分档：内部数值 → 定性描述（玩家看不到数字） ==========
    设计原则：角色属性只给"体感词 + 颜色 + 后果"，数值仅存在于内部逻辑。
@@ -767,11 +1144,11 @@ function snap(){return{day:S.day,abs:absHour(S),T:S.T,H:S.H,Hmax:S.Hmax,S:S.S,M:
 /* ---------- 配置 ---------- */
 var IMG='img/';
 var PROF={
-  doctor:{name:'医生',quote:'脉搏 112，指尖发绀。我还记得怎么用这些词。',role:'【诊断】识别冻伤 ·【处置】抗生素回血加倍并让伤口收口',res:{fuel:2,food:3,tool:1,part:1},startBag:{herb:2,bandage:2,antibiotic:1},k:.4,bias:{zhou:10},talent:null,equip:0},
-  reporter:{name:'记者',quote:'我把它记下来。总得有人把它记下来。',role:'【追问】挖线索 ·【察言观色】读精确关系值',res:{fuel:3,food:2,tool:1,part:1,notes:2},startBag:{herb:1,bandage:1},k:.4,bias:{},talent:'relationRead',equip:0},
+  doctor:{name:'医生',quote:'脉搏 112，指尖发绀。我还记得怎么用这些词。',role:'【诊断】识别冻伤 ·【处置】抗生素回血加倍并让伤口收口 · 随身草药、绷带与针剂 · 燃料少',res:{fuel:2,food:3,tool:1,part:1},startBag:{herb:2,bandage:2,antibiotic:1},k:.4,bias:{zhou:10},talent:null,equip:0},
+  reporter:{name:'记者',quote:'我把它记下来。总得有人把它记下来。',role:'【追问】挖线索 ·【察言观色】读精确关系值+回溯 · 战斗弱',res:{fuel:3,food:2,tool:1,part:1,notes:2},startBag:{herb:1,bandage:1},k:.4,bias:{},talent:'relationRead',equip:0},
   mechanic:{name:'机械师',quote:'炉子还活着。人不一定。',role:'【拆解】搜刮产出+ ·【修复】省燃料 · 工具多、药品少',res:{fuel:3,food:3,tool:2,part:3},startBag:{herb:1,bandage:1},k:.4,bias:{lan:10},talent:null,equip:5},
-  survivor:{name:'普通幸存者',quote:'“好冷。”,随后他下意识把围巾往上拉了拉。',role:'【隐忍】撤退不惊动 ·【共情】通用交涉',res:{fuel:3,food:3,tool:1,part:2,keepsake:1},startBag:{herb:1,bandage:1},k:.5,bias:{},talent:null,equip:0},
-  police:{name:'警察',quote:'他右手一直揣在怀里，距离三步。我看人先看手。',role:'【威慑】先手压场 ·【恶意感知】读精确攻击概率',res:{fuel:3,food:3,tool:1,part:1,baton:1},startBag:{herb:1,bandage:1},k:.4,bias:{zhou:5,chen:-5},talent:'threatRead',equip:5}
+  survivor:{name:'普通幸存者',quote:'冷。我先把围巾往上拉了拉。',role:'【隐忍】撤退不惊动 ·【共情】通用交涉 · 传导摆动大(k=0.5)',res:{fuel:3,food:3,tool:1,part:2,keepsake:1},startBag:{herb:1,bandage:1},k:.5,bias:{},talent:null,equip:0},
+  police:{name:'警察',quote:'他右手一直揣在怀里，距离三步。我看人先看手。',role:'【威慑】先手压场 ·【恶意感知】读精确攻击概率 · 读不到关系值',res:{fuel:3,food:3,tool:1,part:1,baton:1},startBag:{herb:1,bandage:1},k:.4,bias:{zhou:5,chen:-5},talent:'threatRead',equip:5}
 };
 var NPC={zhou:{name:'老周',group:'G1'},man:{name:'小满',group:'G1'},chen:{name:'陈九',group:'G2'},lan:{name:'阿岚',group:'G2'}};
 var EDGE={zhou:[['man',.8,1],['chen',.7,-1]],man:[['zhou',.8,1]],chen:[['zhou',.7,-1],['lan',.8,1]],lan:[['chen',.8,1]]};
@@ -890,17 +1267,17 @@ var WEAPONS={
    grp       工作台内的分组标题
    mins      耗时分钟数（10 的整数倍） */
 var RECIPES={
-  charcoal:{name:'劈柴',cat:'fire',out:'fuel',need:{wood:1},mins:20,outRes:1,
+  charcoal:{id:'charcoal',name:'劈柴',cat:'fire',out:'fuel',need:{wood:1},mins:20,outRes:1,
     desc:'我把干枝劈成能塞进炉膛的段。手上全是木刺。'},
-  roast:{name:'烤肉',cat:'fire',out:'roast',need:{raw:1,fuel:1},mins:40,needFire:true,fireCost:1,
+  roast:{id:'roast',name:'烤肉',cat:'fire',out:'roast',need:{raw:1,fuel:1},mins:40,needFire:true,fireCost:1,
     desc:'我把肉架在炉子上，火不能大，慢慢翻。四十分钟就好。'},
-  bullet:{name:'造子弹',cat:'bench',grp:'gun',out:'ammo',need:{scrap:2,part:1},mins:60,outN:4,
+  bullet:{id:'bullet',name:'造子弹',cat:'bench',grp:'gun',out:'ammo',need:{scrap:2,part:1},mins:60,outN:4,
     desc:'我把废料敲成弹壳，压上一点火药——如果有的话。装进纸壳，用布条缠紧。'},
-  pistol:{name:'造土制手枪',cat:'bench',grp:'gun',out:'pistol',need:{gunparts:3,wood:4,part:2},mins:120,needBench:true,
+  pistol:{id:'pistol',name:'造土制手枪',cat:'bench',grp:'gun',out:'pistol',need:{gunparts:3,wood:4,part:2},mins:120,needBench:true,
     desc:'零件和木料在台上摊开。装好枪管，缠上布条当握把。这东西能用，但我知道它不结实。'},
-  torch:{name:'制作火把',cat:'bench',grp:'torch',out:'torch',need:{wood:2,cloth:1},mins:30,needBench:true,
+  torch:{id:'torch',name:'制作火把',cat:'bench',grp:'torch',out:'torch',need:{wood:2,cloth:1},mins:30,needBench:true,
     desc:'木棍劈成细杆，缠上浸了油的布条。点着能烧一阵子，路上也照得见。'},
-  herbalbandage:{name:'制作带药绷带',cat:'bench',grp:'med',out:'herbalbandage',need:{herb:1,bandage:1},mins:20,needBench:true,
+  herbalbandage:{id:'herbalbandage',name:'制作带药绷带',cat:'bench',grp:'med',out:'herbalbandage',need:{herb:1,bandage:1},mins:20,needBench:true,
     desc:'草药捣烂敷在纱布上，用布条缠紧。闻着苦，但伤口会收口。'}
 };
 /* 配方材料是否齐备：返回缺失清单（空数组 = 能做） */
@@ -962,6 +1339,9 @@ function recipeOpt(rc,n,backNode){
       else{for(var q=0;q<(rc.outN||1);q++)bagAdd(rc.out,1,'避难所 · '+rc.name)}
       if(rc.out==='pistol')S.gear.dur.pistol=0;
       if(rc.out==='torch'){S.torch=S.torch||{lit:false,left:0}}
+      /* v2.15：记录「这一手是自己做出来的」——成就判定不能用背包内容
+         （燃料/子弹有别的来源，带药绷带与火把用完背包就空了） */
+      if(rc.id){S.flags.crafted=S.flags.crafted||{};S.flags.crafted[rc.id]=true}
       dM(3);S.flags.warmer=true;
     },function(){sfx('match-strike',{v:.4});toast(rc.outRes?('做好了。'+outName):'做好了，收进背包。');go(backNode)})}};
 }
@@ -1049,20 +1429,43 @@ function foeBand(pct){return pct>60?{t:'它站得很稳',c:''}:(pct>30?{t:'它�
 function selfBand(pct){return pct>60?{t:'我还撑得住',c:''}:(pct>30?{t:'我喘不上气了',c:'mid'}:{t:'我快站不住了',c:'low'})}
 
 var S=null;
-function newGame(){
+/* v2.15：newGame(next) —— 默认仍进 'n0'（既有测试依赖这个语义）；
+   启动时调用 newGame('title') 落到标题页。 */
+function newGame(next){
   Display=null;_deadChecked=false;
   document.getElementById('timeveil').classList.remove('show');
   document.getElementById('hudFixed').classList.remove('flowing');
-  S={saveSeed:Math.floor(Math.random()*1e9),prof:null,day:1,hour:8,flow:false,fireLit:false,fireLeft:0,loc:null,
+  S={saveSeed:Math.floor(Math.random()*1e9),prof:null,day:1,hour:8,flow:false,fireLit:false,fireLeft:0,loc:null,raidN:0,
     T:70,H:100,Hmax:100,S:60,M:55,res:{},bag:[],bagCap:BAG_CAP_MIN,med:null,medDay:0,medLog:[],looted:{},
     rel:{zhou:0,man:0,chen:-10,lan:0},act:0,dead:false,deadCause:'',
     fac:{stove:0,fence:0,bench:0},visited:{mall:false,clinic:false,school:false,factory:false,hideout:false,car:false,wall:false,gate:false,zhou:false,lan:false},
     gear:{dur:{},charge:{},ammo:0},
     torch:{lit:false,left:0},
-    flags:{observed:false,asked:false,injured:false,loot:false,dogDead:false,beaten:false,chenDead:false,parleyOK:false,warmer:false,fuelFoundDay:-1,fuelTradeDay:-1,foodTradeDay:-1,forestCut:0},
-    clues:[],echoes:[],events:[],diary:[],ledger:[],bagLog:[],log:[],timeLog:[],beat:0,demoDone:false,node:0};
+    flags:{observed:false,asked:false,injured:false,loot:false,dogDead:false,beaten:false,chenDead:false,parleyOK:false,warmer:false,fuelFoundDay:-1,fuelTradeDay:-1,foodTradeDay:-1,forestCut:0,
+      crafted:{},gaveUp:false,ended:false,roadRaid:{},bedRaid:{},raidStreak:0,
+      /* ⚠ v2.16 记账位拆分（用户拍板驱动的语义收口）：
+         【挨过打】与【掷过骰】是两种不同的语义，必须分开记，绝不能合并回去。
+           roadRaid[day]    = 今天路上【已经挨过打】（命中才置真）
+                             → 用途：当夜在家里免打（"你已经见过它了"）
+           roadRaidTried[day] = 今天路上【已经掷过骰】（掷了就置真，命中与否都记）
+                             → 用途：防止重复判定机会累积
+           bedRaid[raidDay]/[landDay]      = 这一夜在床上【已经挨过打】
+           bedRaidTried[raidDay]/[landDay] = 这一夜在床上【已经掷过骰】
+         为什么必须拆：接了 endExplore() 之后，判定点从 1 个变成 N 个（每做一个探索动作就掷一次）。
+         若用同一个记账位，未命中就不记账 → N 次机会累积 → 实际挨打率 = 1−(1−0.3)^N
+         （实测：野外做 5 个动作 + 回程 → 91.5%，而设计值是 30%）。
+         拆开后「一晚最多一次判定机会」成为硬规则：无论将来接多少个触发点，挨打率恒等于 30%。 */
+      roadRaidTried:{},bedRaidTried:{}},
+    clues:[],echoes:[],events:[],diary:[],ledger:[],bagLog:[],log:[],timeLog:[],beat:0,demoDone:false,node:0,
+    realStart:Date.now()};
+  /* v2.15：现实游玩计时起点 / 本局是否已落库 */
+  _recWritten=false;
+  /* 新一局 = 重新开始追踪成就（撤销设置页「清除全部」留下的会话锁） */
+  _achieveDisabled=false;
   document.getElementById('settle').classList.remove('show');
-  go('n0');
+  /* 回到局内语境：清掉菜单页的两个 body class */
+  try{document.body.classList.remove('mode-menu');document.body.classList.remove('mode-title')}catch(e){}
+  go(next||'n0');
 }
 function setRes(){
   S.res=Object.assign({},PROF[S.prof].res);S.startRes=Object.assign({},S.res);
@@ -1205,10 +1608,16 @@ function extremeDrain(){
 function tooWeak(){return satietyBand(S.S).id==='haggard'}
 
 /* ============ 耗时动作：状态先结算，画面用插值回放 ============ */
-function withTimeFlow(baseHours,env,label,mutations,done){
+function withTimeFlow(baseHours,env,label,mutations,done,noCost){
   if(Display)return;                                   // 动画未结束，忽略重复点击
-  /* 状态倍率算完后，仍量化到 10 分钟——最小刻度统一由 q10 保证 */
-  var hours=q10(Math.round(baseHours*actionCost()*10)/10);
+  /* 状态倍率算完后，仍量化到 10 分钟——最小刻度统一由 q10 保证。
+     noCost=true 时跳过 actionCost() 倍率（睡眠专用）。
+     为什么睡眠不套倍率：睡眠是【恢复】动作，饥饿与严寒的影响已经在 advance() 里
+     体现过了——饱腹流失（cfg.s）、体感流失（cfg.t）、冻饿侵蚀逐小时判定、
+     extremeDrain() 的额外伤害。再叠一层时间膨胀 = 同一份惩罚算两遍。
+     而且「睡到天亮」承诺 08:00 醒，倍率会把醒来的时刻冲掉（原来最坏能睡 60 小时）。
+     医生【处置】是主动医疗操作，不属于睡眠，仍然套用倍率。 */
+  var hours=noCost?q10(baseHours):q10(Math.round(baseHours*actionCost()*10)/10);
   var from=snap();
   advance(hours,env,label);                            // 真实状态一步到位
   if(mutations)mutations();                            // 动作副作用（资源/体温/设施）
@@ -1330,6 +1739,11 @@ function renderBag(){
   el.querySelectorAll('[data-bag]').forEach(function(n){n.onclick=function(){go('bag')}});
 }
 function renderHUD(){
+  /* v2.15：还没选职业时（标题页 / 记录 / 成就 / 设置），顶栏不显示游戏仪表 */
+  if(!S||!S.prof){
+    document.getElementById('hudFixed').innerHTML='';
+    syncAudioButtons();syncSfxButtons();renderRes();return;
+  }
   var live=!Display,abs=live?absHour(S):Display.abs;
   var day=live?S.day:Display.day,hh=clockStr(live?S.hour:(abs%24));
   var T=live?S.T:Display.T,H=live?S.H:Display.H,Hmax=live?S.Hmax:Display.Hmax,full=live?S.S:Display.S;
@@ -1362,7 +1776,7 @@ function renderHUD(){
     (S.demoDone?'<button class="hf-ico give" id="hfGive" data-label="放弃挣扎" title="放弃挣扎">弃</button>':'')+
     '<button class="hf-audio'+(AUDIO.isAmbOn()?'':' muted')+'" id="hfAudio" title="环境音开关">♪</button>';
   document.getElementById('brandSub').innerHTML='BELOW ZERO · DAY '+String(day).padStart(2,'0')+' · <b>'+hh+'</b>';
-  syncAudioButtons();
+  syncAudioButtons();syncSfxButtons();
   renderRes();
   if(TIP.key)syncTip();
 }
@@ -1623,7 +2037,10 @@ function closeModal(){document.getElementById('modal').classList.remove('show')}
 function confirmGive(){
   openModal('放下',
     '放弃挣扎意味着结束这一局。\n\n这一天写下的东西会留在纸上——你会看到它走到了哪里。',
-    '放下',function(){go('ending')},true);
+    '放下',function(){
+      /* v2.15：留下「主动放下」的痕迹，否则结局会被记成「又一个清晨」 */
+      if(S&&S.flags)S.flags.gaveUp=true;
+      go('ending')},true);
 }
 function sfx(n,o){AUDIO.sfx(n,o)}
 function talentLine(type,text){return type?'<div class="talent"><span class="who">'+PROF[S.prof].name+' · '+type+'</span>'+text+'</div>':''}
@@ -1671,8 +2088,14 @@ function returnHome(msg){
       if(msg)toast(msg+' · 回到避难所，时间不再自动流逝。');
       sfx('snow-step',{v:.4});
       go('hub');
-      /* 回程途中天黑 → 可能遇袭（R2-5）；火把点着时，野兽绕开光 */
-      if(S.hour>=DUSK_HOUR&&roll('road_raid_home_'+S.day)<(torchLit()?60-TORCH_RAID_CUT:60)){
+      /* 回程途中天黑 → 可能遇袭（v2.15：路上 30%，火把 −20 点）。
+         取样在这里做——动作执行的那一刻，不是在页面渲染时。
+         ⚠ 两条限制分开记（v2.16 记账位拆分）：
+           · 【一天最多挨一次】→ S.flags.roadRaid / S.flags.bedRaid（挨过打才置真）。
+           · 【一天最多一次判定机会】→ S.flags.roadRaidTried（掷过骰就置真）。
+             这一条尤其重要：回程之前玩家可能已经在野外掷过骰（探索动作），
+             若只按「挨过打」记账，回程这次就会变成第二次机会 → 挨打率翻倍。 */
+      if(S.hour>=DUSK_HOUR&&rollRaidRoad(raidChanceRoad(),'home',S.day)){
         sfx('wolf-howl');
         startCombat('shadow',{
           img:'shelter-cold.png',title:'门外的影子',
@@ -1682,8 +2105,27 @@ function returnHome(msg){
       }
     });
 }
-/* 探索告一段落 → 收束面板（玩家自己选回家还是去别处） */
-function endExplore(loc){if(loc)S.loc=loc;go('field')}
+/* 探索告一段落 → 收束面板（玩家自己选回家还是去别处）
+   —— v2.16 返工②：这里是【探索中天黑】的唯一接入点。
+   为什么选这里：endExplore 是【所有探索动作结束的共同收束点】——
+   car / wall / clinic / forest / mall / school / factory / hideout / zhou / lan / gate
+   这十一个地点的每一个动作结束后都走它（以及 NODES.field 的「留在此地」与 doChop，
+   已统一改走这里）。所以只需接一处就不会漏，也不会在多处重复掷骰。
+   取样在【动作执行的那一刻】（也就是调用它的那个时刻），不在页面渲染时——
+   这是 v2.15 修掉的根因 B（渲染时取样 → 各选项结果必然相同）。
+   tag 用 S.loc（'forest' / 'wall' / …），与回程那条的 'home' 不同 tag、不同 roll id。
+   ⚠ 两条限制分开记（v2.16 记账位拆分）：
+     · 【一天最多挨一次】—— 由 S.flags.roadRaid / S.flags.bedRaid 的互斥守卫管（挨过打才置真）。
+     · 【一天最多一次判定机会】—— 由 S.flags.roadRaidTried 管（掷过骰就置真）。
+     以前只有前者：未命中不记账 → 每做一个探索动作就多一次机会 → 实际挨打率 1−(1−0.3)^N
+     （实测：野外做 5 个动作 + 回程 → 91.5%，而设计值是 30%）。
+   ⚠ 命中时不进 field：先开战斗，战斗结束由 onWin/onLose 再走一次 endExplore 收束
+     （那时 roadRaidTried[day] 已置真 → 再判定必被「一次判定机会」挡住，不会二次触发）。 */
+function endExplore(loc){
+  if(loc)S.loc=loc;
+  if(maybeNightRaid())return;      // 命中 → 进战斗（战斗层覆盖在当前页上）
+  go('field');
+}
 /* 「全部探索完」判定：除林线外都到访过 → 只剩回家可选 */
 function allVisited(){
   return Object.keys(PLACE).every(function(k){
@@ -1693,8 +2135,154 @@ function allVisited(){
 }
 
 /* ============================================================ */
-function go(id){S.node=id;NODES[id]()}
+function go(id){S.node=id;pageChrome(id);NODES[id]();
+  /* v2.15 成就主判定点：节点入口。所有关键动作的副作用最终都会 go(某节点)，
+     这里统一判定一次——状态驱动，对新增节点/新增动作都鲁棒。 */
+  try{checkAchievements()}catch(e){}
+}
+/* v2.15：页面外观——菜单页（title / records / achieve / settings）隐藏顶栏与 HUD；
+   标题页额外隐藏场景舞台与正文区。 */
+function pageChrome(id){
+  var isTitle=(id==='title');
+  var isMenu=isTitle||id==='records'||id==='achieve'||id==='settings';
+  try{
+    document.body.classList.toggle('mode-menu',isMenu);
+    document.body.classList.toggle('mode-title',isTitle);
+  }catch(e){}
+}
 var NODES={};
+
+/* —— 开始画面（title · v2.15）——
+   整屏覆盖层：L0 插画 → L1 底部暗化 → L2 标题区 → L3 菜单 → L4 版本细字。
+   插画 img/title-scene.png 带 onerror 降级：加载失败就移除该层，
+   露出下面的纯 CSS 渐变底——不出现破图图标、脚本不中断。 */
+NODES.title=function(){
+  document.getElementById('panel').innerHTML='';
+  document.getElementById('resbar').innerHTML='';
+  document.getElementById('bagbar').innerHTML='';
+  var t=document.getElementById('title');
+  t.innerHTML=
+    '<img class="tbg" id="titleBg" src="img/title-scene.png" alt="" onerror="this.style.display=\'none\'">'+
+    '<div class="tscrim"></div>'+
+    '<div class="tinner">'+
+      '<div class="thead">'+
+        '<div class="tlogo">零度以下</div>'+
+        '<div class="ten">BELOW ZERO</div>'+
+        '<div class="tline">雪把镇子盖成一张白纸。<br>我得在上面找个能过夜的地方。</div>'+
+      '</div>'+
+      '<div class="tmenu">'+
+        '<button class="bigbtn" id="tNew">开始游戏</button>'+
+        '<button class="mbtn" id="tRecords">游戏记录</button>'+
+        '<button class="mbtn" id="tAchieve">成就</button>'+
+        '<button class="mbtn" id="tSettings">设置</button>'+
+      '</div>'+
+      '<div class="tfoot">零度以下 · BELOW ZERO · v'+APP_VERSION+'</div>'+
+    '</div>';
+  var bg=document.getElementById('titleBg');
+  if(bg){bg.onload=function(){this.classList.add('on')};bg.onerror=function(){this.style.display='none'}}
+  document.getElementById('tNew').onclick=function(){AUDIO.sfx('ui-click',{v:.4});newGame('n0')};
+  document.getElementById('tRecords').onclick=function(){AUDIO.sfx('ui-click',{v:.4});go('records')};
+  document.getElementById('tAchieve').onclick=function(){AUDIO.sfx('ui-click',{v:.4});go('achieve')};
+  document.getElementById('tSettings').onclick=function(){AUDIO.sfx('ui-click',{v:.4});go('settings')};
+  AUDIO.scene('cold');                            // 标题页底噪：风声
+};
+
+/* —— 游戏记录（records · v2.15）——
+   一行一条局，最新在上，最多 10 局。复用结算页 .srow 作为行骨架。
+   不显示绝对日期——排序已由「最新在上」表达，日期是冗余信息。
+   天数展示口径：days 存的是「存活的完整天数」= 结算时 S.day − 1。
+   days>0 显示「生存 N 天」；days=0（第一天就结束）不出现数字 0，
+   改说「没活过一天」——这句对 7 种结局都成立，不预设死法。 */
+NODES.records=function(){
+  setStage(IMG+'shelter-cold.png','游戏记录','菜单 · 游戏记录',false,false,false);
+  var list=readRecords();
+  var body;
+  if(list.length){
+    body='<div class="sgroup"><div class="gt">走过的几局</div>'+list.map(function(r,i){
+      var p=PROF[r.prof];
+      var prof=p?p.name:'未知';
+      var end=END_NAMES[r.ending]||r.ending||'未记';
+      return '<div class="srow rrow" style="animation-delay:'+(i*0.06).toFixed(2)+'s">'+
+        '<span class="k"><span style="font-family:var(--mono)">'+esc(fmtPlayed(r.playedMs))+'</span>'+
+          ' · '+(r.days>0?('生存 '+r.days+' 天'):'没活过一天')+' · '+esc(prof)+'</span>'+
+        '<span class="v">'+esc(end)+'</span></div>';
+    }).join('')+'</div>';
+  }else{
+    body='<p class="narr">这里还是空的。</p>'+
+      '<p class="narr sub">走完一局，这里会留下一行——你走了多久，活了几天，最后停在哪里。</p>';
+  }
+  var os=[{n:1,verb:'回到标题',text:'我把这一页合上。',fn:function(){go('title')}}];
+  /* 没东西可清时不给「清空记录」按钮——避免出现一个点了没反应的按钮 */
+  if(list.length)os.push({n:2,verb:'清空记录',text:'这十行会全没了。不会有人记得你走过几次。',cls:'danger',
+    fn:function(){openModal('清空记录',
+      '这几行会全部抹掉。\n\n没有别的地方留着它们——写了就写了，擦了就没了。',
+      '擦掉',function(){lsDel(KEY.records);toast('记录清空了。');go('records')},true)}});
+  panel('<div class="msub-row"><span class="msub">GAME RECORDS</span></div>'+body+
+    '<div class="opts">'+os.map(function(o){return opt(o.n,o.verb,o.text,o.fn,o.dis,o.hint,o.cost,o.cls)}).join('')+'</div>');
+  bind(os);
+};
+
+/* —— 成就（achieve · v2.15）——
+   8 条全部列出，未解锁的也在列表里（隐藏会让人以为自己只有 2 个可拿）。
+   已解锁显示 hint，未解锁显示 lockedHint；状态同时用文字与线型双编码。 */
+NODES.achieve=function(){
+  setStage(IMG+'shelter-cold.png','成就','菜单 · 成就',false,false,false);
+  var un=achieveStore().unlocked;
+  var n=unlockedCount();
+  var rows=ACHIEVEMENTS.map(function(d){
+    var u=un[d.id];
+    return '<div class="achrow'+(u?'':' locked')+'">'+
+      '<div class="ach-h"><span class="an">'+esc(d.name)+'</span>'+
+        '<span class="am">'+(u?'写下了':'还空着')+'</span></div>'+
+      '<div class="ax">'+esc(u?d.hint:d.lockedHint)+'</div></div>';
+  }).join('');
+  var note='';
+  if(n===0)note='<p class="narr sub">还没有一笔。有些事得先活过去，才写得下来。</p>';
+  else if(n>=ACHIEVEMENTS.length)note='<p class="narr sub">八笔都在了。剩下的白，是留给下一个人翻的。</p>';
+  var os=[{n:1,verb:'回到标题',text:'我把这一页合上。',fn:function(){go('title')}}];
+  panel('<div class="msub-row"><span class="msub">ACHIEVEMENTS</span>'+
+    '<span class="msub">记下 '+n+' / '+ACHIEVEMENTS.length+'</span></div>'+
+    note+'<div class="achlist">'+rows+'</div>'+
+    '<div class="opts">'+os.map(function(o){return opt(o.n,o.verb,o.text,o.fn,o.dis,o.hint,o.cost,o.cls)}).join('')+'</div>');
+  bind(os);
+};
+
+/* —— 设置（settings · v2.15）——
+   三块：声音 / 数据 / 关于。危险操作走内部弹窗二次确认（禁用 window.confirm）。 */
+NODES.settings=function(){
+  setStage(IMG+'shelter-cold.png','设置','菜单 · 设置',false,false,false);
+  savePref();                                    // 以当前运行态为准回写偏好
+  var amb=AUDIO.isAmbOn(),sfxOn=AUDIO.isSfxOn();
+  var os=[
+    {n:1,verb:'清除全部记录与成就',cls:'danger',
+     text:'记录会一行行少掉，成就也会重新变成空白。这一局里已经挣到的那几笔，也不再补记了。等我开下一局，再从头记起。',
+     fn:function(){openModal('清除全部',
+       '记录会一行行少掉，成就也会重新变成空白。\n\n这一局里已经挣到的那几笔，也不再补记了。等我开下一局，再从头记起。\n\n这不能撤回——这台设备上没有第二份。',
+       '清除',function(){lsDel(KEY.records);lsDel(KEY.achieve);_achieveDisabled=true;
+         toast('记录与成就都清空了。');go('settings')},true)}},
+    {n:2,verb:'回到标题',text:'我把这一页合上。',fn:function(){go('title')}}
+  ];
+  panel('<div class="sgroup"><div class="gt">声音</div>'+
+      '<div style="display:flex;gap:9px;margin:10px 0 9px">'+
+        '<button class="tbtn" id="setAmb">'+(amb?'♪ 环境音 开':'♪ 环境音 关')+'</button>'+
+        '<button class="tbtn" id="setSfx">'+(sfxOn?'♫ 音效 开':'♫ 音效 关')+'</button></div>'+
+      '<p class="narr sub">风声、炉火和远处的动静，是这一作的底噪。按钮和脚步是另一层。</p></div>'+
+    '<div class="sgroup"><div class="gt">数据</div>'+
+      '<p class="narr sub">这一页记着你的每一局，和你写下的每一笔。它们只在这台设备上。</p>'+
+      '<div class="opts">'+opt(1,os[0].verb,os[0].text,os[0].fn,os[0].dis,os[0].hint,os[0].cost,os[0].cls)+'</div></div>'+
+    '<div class="sgroup"><div class="gt">关于</div>'+
+      '<div class="risk"><div class="lbl">零度以下 · BELOW ZERO</div><div class="txt">'+
+        '极寒末日 · 第一人称文字生存<br><br>'+
+        '在雪和体温耗尽之间，把每一天写进日记。<br><br>'+
+        'v'+APP_VERSION+' · 单文件网页版<br>'+
+        '文字、判定与结算都跑在这一个 HTML 文件里。<br>'+
+        '你的记录和成就只存在这台设备的浏览器里，不上传。</div></div></div>'+
+    '<div class="opts">'+opt(2,os[1].verb,os[1].text,os[1].fn,os[1].dis,os[1].hint,os[1].cost)+'</div>');
+  var bAmb=document.getElementById('setAmb'),bSfx=document.getElementById('setSfx');
+  if(bAmb)bAmb.onclick=function(){var on=setAmbient(!AUDIO.isAmbOn());this.textContent=on?'♪ 环境音 开':'♪ 环境音 关'};
+  if(bSfx)bSfx.onclick=function(){var on=AUDIO.toggleSfx();syncSfxButtons();savePref();this.textContent=on?'♫ 音效 开':'♫ 音效 关'};
+  bind(os);
+};
 
 /* —— 职业选择 —— */
 NODES.n0=function(){
@@ -1872,7 +2460,7 @@ NODES.bag=function(){
         fn:function(){if(bagExpand()){sfx('page-turn',{v:.4});toast('包撑开了：'+bagCap()+' 格。');go('bag')}else toast('缝不动了。')}});
   }
   os.push({n:os.length+1,verb:'收起背包',text:'我把东西塞回包里。',cost:'0 分钟',
-    fn:function(){go(S.loc?'field':'hub')}});
+    fn:function(){if(S.loc)endExplore();else go('hub')}});   // v2.16 返工②：野外时统一走收束点
   var medLine='';
   if(S.med)medLine='<p class="narr sub">今天已经用掉：'+ITEMS[S.med.kind].name+'（回血 '+S.med.heal+' 点）。药是一次性的。</p>';
   else medLine='<p class="narr sub">草药不能直接用——得在工作台把它和绷带合成带药绷带。</p>';
@@ -2367,10 +2955,18 @@ NODES.clinic=function(){
     '<div class="opts">'+os.map(function(o){return opt(o.n,o.verb,o.text,o.fn,o.dis,o.hint,o.cost)}).join('')+'</div>');bind(os);
 };
 
-/* 天黑后还在外面：60% 概率遇夜袭影子（R2-5：高概率而非必遇） */
+/* 天黑后还在外面：30% 概率遇夜袭影子（v2.15 下调；火把 −20 点；每天最多一次）
+   —— v2.16 返工②：这条以前是【死代码】（全文件零调用点），
+     结果「玩家在外面探索待到天黑」完全不会遇袭，路上 30% 只对回程生效。
+     现在接在 endExplore()（探索动作结束的共同收束点）上。
+   tag 用 S.loc（'forest' / 'wall' / …）—— 与回程那条的 'home' 不同 tag、不同 roll id。
+   ⚠ 两条限制必须分开记（v2.16 记账位拆分）：
+     · 【一天最多挨一次】—— 由 S.flags.roadRaid / S.flags.bedRaid 的互斥守卫管（挨过打才置真）。
+     · 【一天最多一次判定机会】—— 由 S.flags.roadRaidTried 管（掷过骰就置真）。
+     以前只有前者：未命中不记账 → 每做一个探索动作就多一次机会 → 实际挨打率 1−(1−0.3)^N。 */
 function maybeNightRaid(){
-  if(S.hour<DUSK_HOUR)return false;
-  if(roll('road_raid_'+S.loc+'_'+S.day)>=(torchLit()?60-TORCH_RAID_CUT:60))return false;
+  if(S.hour<DUSK_HOUR)return false;                          // 还没天黑 → 不判定
+  if(!rollRaidRoad(raidChanceRoad(),S.loc||'road',S.day))return false;  // 取样在动作执行的那一刻
   sfx('wolf-howl');
   startCombat('shadow',{
     img:PLACE[S.loc]?PLACE[S.loc].img:'car.png',
@@ -2426,14 +3022,22 @@ NODES.field=function(){
           if(loc==='hideout'){dT(3);dM(6)}
           else if(loc==='zhou'){dT(4);dM(4)}
           else if(loc==='lan'){dM(3)}
-        },function(){go('field')});
+        },function(){endExplore()});   // v2.16 返工②：统一走收束点 → 天黑时可能遇袭
       }});
   }
   os.push({n:os.length+1,verb:'打开背包',text:'我翻一下包。',hint:'看看还剩什么',cost:'0 分钟',
     fn:function(){go('bag')}});
   var night=dangerousNight();
+  /* v2.16 返工（用户拍板）：玩家可见文本里不出现百分数 →
+     这里只保留内部数值 roadCh，显示一律走 roadMood() 的四档氛围暗示。
+     标题也从「外面 · 遇袭」（概率语义）改成「外面 · 动静」，与床页「夜里 · 动静」同一体系。 */
+  var roadCh=raidChanceRoad();
+  var raidOut=(S.hour>=DUSK_HOUR)?('<div class="risk"><div class="lbl">外面 · 动静</div><div class="txt">'+
+    '天黑了，还有东西在外面走。'+roadMood(roadCh)+
+    (S.flags.roadRaid[S.day]?'今天已经在路上撞过一次，今晚不会再有。':'')+'</div></div>'):'';
   panel('<p class="narr sub">'+(FIELD_TEXT[loc]||'')+'</p>'+
     (night?'<div class="risk"><div class="lbl">外面 · 温度</div><div class="txt">天黑透了。呼出的白气还没散开，手就僵了。再不回去，接下来会很难受。</div></div>':'')+
+    raidOut+
     (done?'<p class="narr sub">能去的地方都去过了。天色不早了。</p>':'')+
     '<div class="opts">'+os.map(function(o){return opt(o.n,o.verb,o.text,o.fn,o.dis,o.hint,o.cost,o.positive)}).join('')+'</div>');bind(os);
 };
@@ -2451,7 +3055,7 @@ function doChop(){
     if(saw){S.gear.charge.chainsaw=Math.max(0,(S.gear.charge.chainsaw||0)-1);bagAdd('wood',1,'林线 · 砍柴');S.flags.forestCut=(S.flags.forestCut||0)+1}
     else{bagAdd('wood',1,'林线 · 砍柴');S.flags.forestCut=(S.flags.forestCut||0)+1}
     dM(saw?-1:-2);
-  },function(){toast('一根干枝折下来，扛在肩上。');go('field')});
+  },function(){toast('一根干枝折下来，扛在肩上。');endExplore()});   // v2.16 返工②：统一走收束点
 }
 NODES.forest=function(){
   var p=PLACE.forest;
@@ -2728,10 +3332,31 @@ NODES.gate=function(){
 /* —— 床（v2.14）：歇一会儿 / 睡到天亮 / 医生处置 —— */
 NODES.bed=function(){
   S.flow=false;
-  var nightH=24-S.hour;
   setStage(IMG+(S.fireLit?'shelter-warm.png':'shelter-cold.png'),'床很薄',
     '避难所 · 床 · '+clockStr(S.hour),false,S.fireLit,true);
-  var raidChance=Math.max(0,(S.fac.fence>0?20:40)-(torchLit()?TORCH_RAID_CUT:0)),rr=roll('night_raid');
+  /* —— 时段自适应（v2.15）——
+     原实现：「睡到天亮」的时长写死 nightH+8（只对 18:00 上床成立），
+     再乘 actionCost() 倍率 → 用户实机反馈「一觉睡到天亮会睡 30 多个小时，睡过一整天」。
+     现在：睡多久 = 距下一个目标时刻还有多久，且睡眠不套倍率（withTimeFlow 的 noCost），
+     醒来必定精确落在 08:00 / 18:00。显示时长 = 实际推进时长（同一个 q10 值）。 */
+  var night=isNightNow();
+  var hDawn=hoursToDawn();                  // 距下一个 08:00（夜间才有意义）
+  var hDusk=hoursToDusk();                  // 距今天 18:00（白天才有意义）
+  var canDawn=night&&hDawn>=1;              // 睡到天亮：07:00 之后就不给了
+  var canDusk=hDusk>=1.5;                   // 睡到入夜：太短就不给了
+  /* 床上夜袭的【基准】概率（不含火把 —— v2.16 用户拍板：火把只管路上，屋里恒不生效）：
+     有围栏 8% / 无围栏 20%。
+     ⚠ v2.16 返工（用户拍板）：玩家可见文本里【不出现百分数】——
+       这里只保留内部数值，显示一律走 bedMood() 的四档氛围暗示。
+       概率数值、取样时机、每日上限、防连夜、D-2 同源改造一个都没动，撤的只是显示形态。
+     D-2「显示与实际同源」现在由一条更强的性质保证：屋里概率只取决于围栏，
+     与时段、火把、其它状态全部无关 → 页面上那句氛围句（bedMood(bedBase)）必然等于
+     任何一个选项的真实判定概率（两者恒等），不再依赖"两边各算一次但要算对"的巧合。 */
+  var bedBase=(S.fac.fence>0?RAID_BED_FENCE:RAID_BED);
+  /* 逐选项的概率：显示值 = 该选项判定时真正会用的值（同源）。
+     两个选项各自算，不共用一个 chance —— 否则「显示 ≠ 实际」的老毛病会回来。 */
+  var bedChance2=raidChanceBed(2);                  // 「歇一会儿」这一觉
+  var bedChanceDawn=canDawn?raidChanceBed(hDawn):bedBase; // 「睡到天亮」这一觉
   /* 睡眠回血：睡多久回多少，炉火烧着回得更快，重伤时身体修复得更慢 */
   function sleepHeal(hours){
     var rate=S.fireLit?2.2:1.0;                       // 每小时恢复点数
@@ -2740,17 +3365,78 @@ NODES.bed=function(){
     if(gain>0)dH(gain);
     return gain;
   }
+  /* 睡醒之后统一收口：死了就停在结局页（advance() 里可能已经触发过），
+     否则按 short 决定回避难所还是进结算页。 */
+  function wake(short,raidHit){
+    if(S.dead){
+      /* 醒来结算处写清致死原因（v2.15）：
+         睡长觉可能把人带到终点——体感/健康掉到 0。
+         别让结局页只剩一个标签：这里先把「为什么没起来」写进日记，
+         结局页的 stats 也会再写一遍。 */
+      S.diary.push('我没等到天亮。'+(S.T<=0?'体温掉到了零。':(S.deadCause||'身体撑不住了。')));
+      go('ending');return
+    }
+    if(raidHit)doRaid(true,short);else if(short)toast('两个小时过去，屋外安静。');
+    if(!raidHit&&!short)toast('一夜无梦。风敲着窗。');
+    if(raidHit)return;                                // 进战斗了，等战斗回调决定去哪
+    go(short?'hub':'settle');
+  }
   var os=[],n=1;
-  os.push({n:n++,verb:'歇一会儿',text:'我躺下，闭一会儿眼。',hint:'推进 2 小时 · 恢复一点体力 · 夜袭判定',
+  /* 歇一会儿：总是可选，固定 +2 小时。夜里判定夜袭，白天不判定、也不影响 streak。 */
+  os.push({n:n++,verb:'歇一会儿',text:'我躺下，闭一会儿眼。',
+    hint:night?('推进 2 小时 · 恢复一点体力 · 夜袭判定（'+bedMood(bedChance2)+'）'):('推进 2 小时 · 恢复一点体力 · 白天不会有事'),
+    /* v2.16 返工（用户拍板）：玩家可见文本里不出现百分数 → cost 只留耗时。
+       概率改由风险区的四档氛围暗示表达。hint 同步改成氛围句（虽然不渲染，保持同口径）。 */
     cost:'耗时 '+fmtDur(2),
-    fn:function(){withTimeFlow(2,S.fireLit?'warm':'cold','歇一会儿',function(){var g=sleepHeal(2);if(g>0)toast('打了个盹，身体缓过来一些。健康 +'+g+'。');},
-      function(){doRaid(rr,raidChance,true);go('hub')})}});
-  os.push({n:n++,verb:'睡到天亮',text:'我把门闩上，一直睡到天亮。',hint:'推进到次日 08:00 · 寒冷加剧 · 夜袭判定',
-    cost:'耗时 '+fmtDur(nightH+8),
-    fn:function(){withTimeFlow(nightH+8,'sleep','睡到天亮',function(){
-      S.visited={mall:false,clinic:false,school:false,factory:false,hideout:false,car:false,wall:false,gate:false,zhou:false,lan:false};
-      dT(-5);dM(-6);var g=sleepHeal(nightH+8);if(g>0)S.diary.push('睡了一整夜，醒来时身上没那么疼了。');
-    },function(){doRaid(rr,raidChance,false);go('settle')})}});
+    fn:function(){
+      var raidDay=nightDay();                          // 推进前缓存：这一夜归属哪天
+      var ch=raidChanceBed(2);                        // 判定概率在【动作执行时】取（此时火把还亮着）
+      withTimeFlow(2,S.fireLit?'warm':'cold','歇一会儿',function(){
+        var g=sleepHeal(2);if(g>0)toast('打了个盹，身体缓过来一些。健康 +'+g+'。');
+      },function(){
+        var hit=night?rollRaidBed(ch,raidDay,S.day):false;
+        wake(true,hit);
+      },true);
+    }});
+  /* 睡到天亮：只在夜间且距 08:00 至少 1 小时时出现。醒来精确落在 08:00。 */
+  if(canDawn){
+    os.push({n:n++,verb:'睡到天亮',text:'我把门闩上，一直睡到天亮。',
+      hint:('推进到次日 08:00 · 寒冷加剧 · 夜袭判定（'+bedMood(bedChanceDawn)+'）'),
+      /* v2.16 返工：cost 不再带百分数，只留耗时 */
+      cost:'耗时 '+fmtDur(hDawn),
+      fn:function(){
+        var raidDay=nightDay();                        // 推进前缓存（跨日陷阱：睡到次日 08:00 时 S.day 会 +1）
+        var ch=raidChanceBed(hDawn);                  // 同上：概率在【动作执行时】取，跨推进前算
+        withTimeFlow(hDawn,'sleep','睡到天亮',function(){
+          snapHour(8);                                 // 精确落在 08:00
+          /* ⚠ 当日地点重置（原来在这里清空 S.visited）挪到了【结算页关闭之后】。
+             为什么：这一步发生在 withTimeFlow 的 mutations 里，而 mutations 在 done 回调【之前】执行；
+             但结算页的「今天我碰上的事」(todayFacts) 要读 S.visited —— 清早了，
+             玩家一整天遇到的人（老周 / 陈九 / 那条狗）会在结算页里凭空消失。
+             现在的时序：睡醒 → 结算页展示今天 → 点「收起日记 · 看见明天」→ 才算明天开始，地点重置。
+             （「歇一会儿」「睡到入夜」不结束今天，本来就不重置。） */
+          dT(-5);dM(-6);var g=sleepHeal(hDawn);if(g>0)S.diary.push('睡了一整夜，醒来时身上没那么疼了。');
+        },function(){
+          var hit=rollRaidBed(ch,raidDay,S.day);
+          wake(false,hit);
+        },true);
+      }});
+  }
+  /* 睡到入夜：只在白天且距 18:00 至少 1.5 小时时出现。醒来精确落在 18:00。
+     白天睡觉不判定夜袭，也不影响防连夜的计数。 */
+  if(canDusk){
+    os.push({n:n++,verb:'睡到入夜',text:'我躺下，等天黑。',
+      hint:'推进到入夜 · 白天不会有事',
+      cost:'耗时 '+fmtDur(hDusk),
+      fn:function(){
+        withTimeFlow(hDusk,'sleep','睡到入夜',function(){
+          snapHour(18);                                // 精确落在 18:00
+          var g=sleepHeal(hDusk);if(g>0)toast('睡了一会儿，缓过来一些。健康 +'+g+'。');
+        },function(){
+          go('hub');
+        },true);
+      }});
+  }
   /* 医生专属：拆开针剂给自己缝合——回血加倍，并让伤口收口 */
   if(S.prof==='doctor'&&(S.flags.injured||S.H<S.Hmax)){
     os.push({n:n++,verb:'【处置】',text:'我拆开针剂，替自己的伤口做缝合。',
@@ -2766,8 +3452,20 @@ NODES.bed=function(){
       },function(){sfx('page-turn',{v:.4});toast('伤口处理妥当，血色回来了不少。');go('bed')})}});
   }
   os.push({n:n++,verb:'起来',text:'我掀开被子，坐起来。',hint:'避难所',cost:'0 分钟',fn:function(){go('hub')}});
+  /* 风险提示：无火且要睡长觉时，先把话说在前面（体感会一路往下掉，
+     掉到危险线以下会被冻饿侵蚀打穿）。 */
+  var longSleep=canDawn?hDawn:0;
+  var coldWarn=(!S.fireLit&&longSleep>=6)?
+    '<div class="risk"><div class="lbl">这一觉 · 风险</div><div class="txt">炉火不旺，这一觉可能很难熬——'+fmtDur(longSleep)+'里没有热源，体温会一路往下掉。</div></div>':'';
+  /* 防连夜提示：连续两晚被惊动过，下一次判定会直接跳过（保护只生效一次）。 */
+  var streakWarn=(S.flags.raidStreak>=2)?
+    '<div class="risk"><div class="lbl">连着两晚</div><div class="txt">连着两晚没睡安稳。今晚它们大概不会来——只是大概。</div></div>':'';
   panel('<p class="narr">风开始敲窗户。被子是薄的一层，躺下去能听见外面的动静。</p>'+
     '<div class="risk"><div class="lbl">夜里 · 表情 + 语气</div><div class="txt">窗外那道影子贴着墙挪，脚步轻得像怕吵醒谁；停了一下，有人低低地笑了一声——不是冲我，是冲门里的灯。</div></div>'+
+    '<div class="risk"><div class="lbl">'+(night?'夜里 · 动静':'白天这几个钟头')+'</div><div class="txt">'+
+      (night?(bedMood(bedBase)+'火把是带在路上的东西——进了屋，它挡不住什么。'):'外面没有东西走动。等天黑了就说不准了。')+
+      '</div></div>'+
+    coldWarn+streakWarn+
     '<div class="opts">'+os.map(function(o){return opt(o.n,o.verb,o.text,o.fn,o.dis,o.hint,o.cost)}).join('')+'</div>');
   bind(os);
 };
@@ -2787,9 +3485,126 @@ NODES.diary=function(){
   bind(os);
 };
 
-/* 夜袭（v2.13 R2-5）：高概率而非必遇；命中则进入回合制战斗 */
-function doRaid(rr,chance,short){
-  if(rr<chance){
+/* ============ 夜袭（v2.15 修正）============
+   用户 2026-12-08 实机反馈：「夜晚狼袭概率太高」。三个根因（都已实测）：
+     A 随机数恒定：roll(id)=hash(id+'|'+saveSeed)%100，roll id 不带变化量 → 同一局恒定。
+       原来的 'night_raid' 没有任何变化量 → 实际命中概率是 0% 或 100%，不是标称的 40%/20%。
+     B 取样时机错：rr/chance 在【床页渲染时】就算好了，「歇一会儿」「睡到天亮」共用同一个值
+       → 玩家还没选就定好了，而且两个选项结果必然相同。
+     C GDD 规则从未实现：「路上夜袭每天最多一次」「打过路上夜袭 → 当夜在家不再触发」两条都没实现。
+   修正后的四条规矩：
+     ① 取样必须在【动作执行的那一刻】，不在页面渲染时。
+     ② roll id 必须带变化量（S.raidN 每次判定自增），saveSeed 不变（读档仍不能刷 outcome）。
+     ③ 补上每日上限：路上夜袭每天最多一次；打过路上夜袭 → 当夜在家不再触发。
+     ④ 防连夜：连续遇袭两次后，下一次判定直接跳过（保护只生效一次，之后重新计数）。
+   夜晚归属：18:00 ～ 次日 08:00 算「起始那天」的夜（nightDay）——
+   01:00 醒来的那一下，夜仍然属于前一天，否则一夜里能挨两次。 */
+/* —— 夜袭概率 → 氛围暗示（四档）——
+   用户拍板：玩家可见文本里【不出现百分数】。本作一贯的基调是「数值隐藏」——
+   玩家该读到的是处境与气氛，不是一张概率表。
+   档位边界：≤0 / 1–11 / 12–29 / ≥30。
+   屋里说「它们」（门外的它们），路上说「外头」（我在外头），同属一套四档。
+   ⚠ 概率数值本身一个没动 —— 数值、取样时机、每日上限、防连夜、D-2 显示/判定同源全部保留；
+     撤掉的只是【显示形态】。 */
+function raidTier(c){return c<=0?0:(c<=11?1:(c<=29?2:3))}
+/* 屋里版：说的是门外的「它们」会不会来 */
+function bedMood(c){
+  return ['今晚它们不会来——至少这一觉是安稳的。',
+          '今晚大概不会出事。',
+          '它们可能在外面转悠。说不准。',
+          '今晚它们在外头。风里有别的东西在动。'][raidTier(c)];
+}
+/* 路上版：说的是「外头」有什么在动 */
+function roadMood(c){
+  return ['外头今晚太平了。',
+          '外头大概没事——但没人能保证。',
+          '外头有什么在转悠。说不准。',
+          '今晚外头不安生。风里有别的东西在动。'][raidTier(c)];
+}
+function nightDay(){return S.hour<8?Math.max(1,S.day-1):S.day}
+/* ⚠ v2.16 删除：torchLitAfter(h) ——「火把能不能撑住接下来 h 小时」。
+   它原本只服务于床上的火把减益，而用户已拍板「火把只管路上，屋里恒不生效」，
+   该减益分支随之删除，这个探测函数就成了没有任何生产调用方的死代码。
+   火把对夜袭的作用现在只有一处：raidChanceRoad() 里的 torchLit()（路上手里还亮着）。 */
+/* 床上夜袭概率。base = 有围栏 8% / 无围栏 20%。
+   ⚠ v2.16 用户拍板：「火把只管路上 —— 屋里恒不生效」。
+     所以这个函数【不再看火把】：以前是 base − (火把撑得住这一觉 ? 20 : 0)，
+     那条分支在当前火把时长（60 分钟）下恒不成立，属于"写在代码里但永远走不到"的死逻辑，
+     留着等于把设计事实寄托在一个无关的常量上（TORCH_BURN_MIN 一改，屋里就会被火把减益）。
+     现在口径落在代码里：屋里只看围栏，火把只影响路上（raidChanceRoad）。
+   hours 参数保留仅为兼容既有调用点，形参不参与计算。 */
+function raidChanceBed(hours){
+  return (S.fac.fence>0?RAID_BED_FENCE:RAID_BED);
+}
+function raidChanceRoad(){
+  return Math.max(0,RAID_ROAD-(torchLit()?TORCH_RAID_CUT:0));
+}
+/* 床上夜袭判定。raidDay = 这一夜归属的那天（推进前缓存，跨日陷阱）；
+   landDay = 醒来落在哪天。命中才进战斗。 */
+function rollRaidBed(chance,raidDay,landDay){
+  if(chance<=0)return false;
+  if(S.flags.bedRaid[raidDay]||S.flags.bedRaid[landDay])return false;   // 这一夜/这一天已经挨过
+  /* 路上挨过 → 当夜在家不再触发（GDD）。
+     ⚠ v2.16 D-3：必须【双键】查 raidDay 与 landDay。
+       路上遇袭只在 hour>=18 触发，但跨过午夜后 S.day 已经 +1 ——
+       01:00 在路上挨的那一次记在 roadRaid[2]，而这一夜按 nightDay() 归属第 1 天。
+       只查 roadRaid[raidDay=1] 就查不到第 2 天那条 → 玩家可能【先在路上挨一次、
+       进屋再挨一次】，与「一晚被袭击次数 ≤ 1」的目标不一致。
+       查法与上面的 bedRaid 双键守卫对称：这一夜归属的那天、醒来的那天，两个都算。 */
+  if(S.flags.roadRaid[raidDay]||S.flags.roadRaid[landDay])return false;
+  /* 「这一夜在床上已经掷过骰」→ 不再掷（双键，与 bedRaid 的双键守卫同构）。
+     ⚠ 记账位拆分（v2.16）：bedRaid = 已经挨过打（命中才置真）；
+       bedRaidTried = 已经掷过骰（掷了就置真）。
+       合成一个位时，玩家连点「歇一会儿」三次就等于有三次机会 → 实际挨打率 = 1−(1−0.2)^N，
+       而设计值是 20%（8% 有围栏）。 */
+  if(S.flags.bedRaidTried[raidDay]||S.flags.bedRaidTried[landDay])return false;
+  if(S.flags.raidStreak>=2){                                           // 防连夜：保护只生效一次
+    S.flags.raidStreak=0;
+    toast('连着两晚没睡安稳。今晚它们没来。');
+    return false;
+  }
+  S.flags.bedRaidTried[raidDay]=true;S.flags.bedRaidTried[landDay]=true;  // 掷骰前先记账
+  S.raidN++;
+  var hit=roll('night_raid_'+raidDay+'_'+S.raidN)<chance;
+  if(hit){S.flags.bedRaid[raidDay]=true;S.flags.bedRaid[landDay]=true;S.flags.raidStreak=(S.flags.raidStreak||0)+1}
+  else S.flags.raidStreak=0;
+  return hit;
+}
+/* 路上夜袭判定（每天最多一次）。tag 用来区分「回程」与「探索某地」，
+   保证两个触发点的 roll id 不同（原来用同一个 id 会让两处共享随机数）。 */
+function rollRaidRoad(chance,tag,day){
+  if(chance<=0)return false;
+  if(S.flags.roadRaid[day])return false;                                // 今天已经挨过
+  if(S.flags.bedRaid[day])return false;                                 // 今天已经挨过（床上那条）
+  /* 「今天路上已经掷过骰」→ 不再掷。
+     ⚠ 这是 v2.16 记账位拆分的核心：挨过打（roadRaid）命中才置真，掷过骰（roadRaidTried）掷了就置真。
+       两者合成一个位时，未命中就不记账 → 每做一个探索动作就多一次机会 →
+       实际挨打率变成 1−(1−0.3)^N（实测 5 个动作 + 回程 = 91.5%），直接抵消用户「夜晚狼袭概率太高」的诉求。
+     ⚠ 键的取法：单键 [day]。理由——路上判定只在 S.hour>=DUSK_HOUR(18:00) 时发生（S.hour<18 时
+       maybeNightRaid 与 returnHome 都直接跳过），而 S.day 在 18:00–24:00 这个窗口内不会变，
+       所以单键已经能覆盖「当天」。若将来把判定窗口扩到跨零点（hour<6 也判），必须改成双键
+       （[day] || [landDay]），否则跨零点后会被当成新的一天、白白多一次机会。 */
+  if(S.flags.roadRaidTried[day])return false;
+  /* 防连夜（v2.16 实现契约第 7 条：「判定前查 raidStreak >= 2 → 跳过并归零」——
+     这条写的是【通用】规则，床上 rollRaidBed 一直在查，路上这条以前漏了。
+     v2.16 返工②把探索夜袭接上之后，路上夜袭的触发点从「只有回程」变成「回程 + 探索」，
+     漏掉这条会让玩家连着几晚在路上挨打，正是这条规则要防的体感。
+     顺序与 rollRaidBed 一致：先判上限（今天已经挨过就不重复提示），再判保护。 */
+  if(S.flags.raidStreak>=2){
+    S.flags.raidStreak=0;
+    toast('连着两晚没睡安稳。今晚它们没来。');
+    return false;
+  }
+  S.flags.roadRaidTried[day]=true;             // 掷骰前先记账：命中与否都算「已经掷过」
+  S.raidN++;
+  var hit=roll('road_raid_'+tag+'_'+day+'_'+S.raidN)<chance;
+  if(hit){S.flags.roadRaid[day]=true;S.flags.raidStreak=(S.flags.raidStreak||0)+1}
+  else S.flags.raidStreak=0;
+  return hit;
+}
+/* 夜袭（v2.13 R2-5）：命中则进入回合制战斗。short=只歇了一会儿（回 hub），否则进结算页。 */
+function doRaid(hit,short){
+  if(hit){
     sfx('wolf-howl');sfx('ice-crack',{v:.5});
     S.diary.push('夜里有人来过。我没看清。');
     startCombat('shadow',{
@@ -2803,7 +3618,7 @@ function doRaid(rr,chance,short){
       }
     });
   }
-  else toast(short?'四个小时过去，屋外安静。':'一夜无梦。风敲着窗。');
+  else toast(short?'两个小时过去，屋外安静。':'一夜无梦。风敲着窗。');
 }
 
 /* —— 今日复盘 —— 按玩家实际经历过的事生成，用于结算页开头 */
@@ -2847,7 +3662,13 @@ NODES.settle=function(){
   var coldLines=bodyLine+(S.flags.injured?'<div class="srow frostmark"><span class="k">我的肋骨大概裂了。我把剩下的药数了三遍。</span></div>':'')+
     S.diary.filter(function(x){return x.indexOf('霜')>=0||x.indexOf('陈九')>=0||x.indexOf('夜里')>=0}).map(function(x){return'<div class="srow frostmark"><span class="k">'+x+'</span></div>'}).join('');
   var factsLine='<div class="srow"><span class="k">今天我碰上的事</span><span class="v" style="font-family:var(--serif);font-size:12px;line-height:1.9">'+todayFacts()+'</span></div>';
-  el.innerHTML='<div class="sheet"><h2>第一天 · 夜</h2><div class="sub">DAILY SETTLEMENT · 点击任意处全显</div>'+
+  /* 结算页标题：被结算的是【睡醒前的那一天】。
+     settle 只有一条进入路径（「睡到天亮」之后），那时 S.day 已经 +1，
+     所以被结算的那天 = S.day − 1（与局记录的 days 口径一致）。
+     「第 0 天」不会出现：settle 必在跨过午夜之后进入 → S.day ≥ 2 → S.day−1 ≥ 1。
+     （max(1,…) 只是防御，正常路径恒 ≥1。） */
+  var settleDay=Math.max(1,S.day-1);
+  el.innerHTML='<div class="sheet"><h2>第 '+settleDay+' 天 · 夜</h2><div class="sub">DAILY SETTLEMENT · 点击任意处全显</div>'+
     '<div class="sgroup"><div class="gt">今天我碰上的事</div>'+factsLine+'</div>'+
     '<div class="sgroup"><div class="gt">时间都花在哪儿了</div>'+timeRows+'</div>'+
     '<div class="sgroup"><div class="gt">物资得失</div>'+resRows+'</div>'+
@@ -2859,7 +3680,14 @@ NODES.settle=function(){
   el.classList.add('show');
   el.querySelectorAll('[data-src]').forEach(function(n){n.onclick=function(){toast(n.getAttribute('data-src'))}});
   el.querySelectorAll('[data-echo]').forEach(function(n){n.onclick=function(){showTrace(S.echoes[+n.getAttribute('data-echo')],el)}});
-  document.getElementById('closeBook').onclick=function(){el.classList.remove('show');S.demoDone=true;go('hub')};
+  document.getElementById('closeBook').onclick=function(){
+    el.classList.remove('show');S.demoDone=true;
+    /* 「收起日记 · 看见明天」= 明天开始 → 当日已访问地点重置。
+       v2.16：从「睡到天亮」的 mutations 挪到这里 —— 因为结算页要先展示今天，
+       提前清空会让「今天我碰上的事」丢失（见 NODES.bed 里的注释）。 */
+    S.visited={mall:false,clinic:false,school:false,factory:false,hideout:false,car:false,wall:false,gate:false,zhou:false,lan:false};
+    go('hub')
+  };
   el.onclick=function(e){if(e.target.id==='settle')document.getElementById('closeBook').click()};
 };
 function showTrace(echo,root){var box=(root||document).querySelector('#traceBox');if(!box)return;
@@ -2883,22 +3711,46 @@ NODES.ending=function(){
     setStage(IMG+'shelter-cold.png','饿','DAY 01 · 终',false,false,false);
     causeTitle='饿毙';
     causeBody='胃里空得发疼，后来连疼都感觉不到了。<br>我数着背包里最后一点东西，数着数着，天就黑了。';
+  }else if(S.flags.chenDead){
+    setStage(IMG+'shelter-cold.png','铁门之后','DAY 01 · 结束',false,false,false);
+    causeTitle='铁门之后';
+    causeBody='阿岚隔着铁门说："你身上有血腥味。离我的东西远点。"<br>那条路，对我关上了。';
+  }else if(S.flags.parleyOK){
+    setStage(IMG+'shelter-cold.png','炉边的位置','DAY 01 · 结束',false,false,false);
+    causeTitle='炉边的位置';
+    causeBody='老周叫我"孩子"，小满把知道的都告诉了我。<br>温暖是稀缺的，是我用今天换来的。';
+  }else if(S.flags.gaveUp){
+    setStage(IMG+'shelter-cold.png','放下','DAY 01 · 结束',false,false,false);
+    causeTitle='放下';
+    causeBody='我停了手。字还留在纸上，剩下的明天再说。';
   }else{
-    setStage(IMG+'shelter-cold.png',S.flags.chenDead?'铁门之后':S.flags.parleyOK?'炉边的位置':'又一个清晨','DAY 01 · 结束',false,false,false);
-    if(S.flags.chenDead){causeTitle='铁门之后';causeBody='阿岚隔着铁门说："你身上有血腥味。离我的东西远点。"<br>那条路，对我关上了。'}
-    else if(S.flags.parleyOK){causeTitle='炉边的位置';causeBody='老周叫我"孩子"，小满把知道的都告诉了我。<br>温暖是稀缺的，是我用今天换来的。'}
-    else{causeTitle='又一个清晨';causeBody='天亮了。我还活着，但没人主动跟我说话。<br>风里有股铁锈味，我得在冷下来之前做决定。'}
+    setStage(IMG+'shelter-cold.png','又一个清晨','DAY 01 · 结束',false,false,false);
+    causeTitle='又一个清晨';
+    causeBody='天亮了。我还活着，但没人主动跟我说话。<br>风里有股铁锈味，我得在冷下来之前做决定。';
   }
+  /* —— v2.15：本局结算——写入一条游戏记录，并结算成就 ——
+     顺序：算结局 key → 置「本局已结束」标志 → 落库 → 结算成就。
+     writeRecord / checkAchievements 内部都有幂等保护，重复调用安全。 */
+  var ek=endingKey(S);
+  S.flags.ended=true;
+  writeRecord(ek);
+  checkAchievements(ek);
   var bagLine=bagCount()?('背包 '+bagCount()+'/'+bagCap()+' 格 · '+
     Object.keys(ITEMS).filter(function(k){return S.bag.indexOf(k)>=0}).map(function(k){
       return ITEMS[k].name+'×'+S.bag.filter(function(x){return x===k}).length}).join('、')+' '):'背包空着 ';
   var stats='健康'+healthBand(S.H,S.flags.injured).name+' · 心情'+moodBand(S.M).name+' · 体感'+feelBand(S.T).name+' · 饱腹'+satietyBand(S.S).name+'<br>'+
+    /* 死因（v2.15）：睡眠致死时把原因写清楚，不能只剩一个标签 */
+    ((S.dead||S.T<=0)?('最后没能撑住：'+((S.T<=0)?'失温，体温掉到了零':(S.deadCause||'健康耗尽')))+'<br>':'')+
     '老周（'+band(S.rel.zhou)+'） · 小满（'+band(S.rel.man)+'） · 陈九（'+band(S.rel.chen)+'） · 阿岚（'+band(S.rel.lan)+'）<br>'+
     bagLine+'<br>'+
-    '本次游戏共花去 '+fmtDur(S.timeLog.reduce(function(a,b){return a+b.h},0))+' · 职业：'+(S.prof?(PROF[S.prof].name):'未知');
+    '本次游戏共花去 '+fmtDur(S.timeLog.reduce(function(a,b){return a+b.h},0))+'（现实用时 '+fmtPlayed(playedMs())+'） · 职业：'+(S.prof?(PROF[S.prof].name):'未知');
+  var os=[
+    {n:1,verb:'再开一局',text:'换一个职业，或同一步走另一条路。',fn:function(){newGame('n0')}},
+    {n:2,verb:'回到标题',text:'看看走过的几局，也看看还有哪些没写下来。',fn:function(){go('title')}}
+  ];
   panel('<p class="narr">'+causeBody+'</p><div class="risk"><div class="lbl">'+causeTitle+'</div><div class="txt" style="font-family:var(--mono);font-size:12px;line-height:2">'+stats+'</div></div>'+
-    '<div class="opts"><button class="opt" data-opt="1"><span class="num">1</span><span class="verb">重开</span><span>换一个职业，或同一步走另一条路。</span></button></div>');
-  document.querySelector('[data-opt="1"]').onclick=function(){newGame()};
+    '<div class="opts">'+os.map(function(o){return opt(o.n,o.verb,o.text,o.fn,o.dis,o.hint,o.cost)}).join('')+'</div>');
+  bind(os);
 };
 
 /* ---------- 控制 ---------- */
@@ -2907,9 +3759,19 @@ function syncAudioButtons(){
   if(b){b.textContent=on?'♪ 环境音 开':'♪ 环境音 关';b.classList.toggle('muted',!on)}
   if(h){h.textContent=on?'♪':'✕';h.title=on?'环境音：开（点击关闭）':'环境音：关（点击开启）';h.classList.toggle('muted',!on)}
 }
-function setAmbient(on){AUDIO.setAmb(on);syncAudioButtons()}
+function setAmbient(on){var r=AUDIO.setAmb(on);syncAudioButtons();savePref();return r}
+function syncSfxButtons(){
+  var on=AUDIO.isSfxOn(),b=document.getElementById('sfxBtn');
+  if(b){b.textContent=on?'♫ 音效 开':'♫ 音效 关';b.classList.toggle('muted',!on)}
+}
+/* 偏好持久化：启动时读回并 apply（没有持久化的设置项是假设置） */
+function applyPref(){
+  var p=prefStore();
+  AUDIO.setAmb(p.amb);AUDIO.setSfx(p.sfx);
+  syncAudioButtons();syncSfxButtons();
+}
 document.getElementById('ambBtn').onclick=function(){setAmbient(!AUDIO.isAmbOn())};
-document.getElementById('sfxBtn').onclick=function(){var on=AUDIO.toggleSfx();this.textContent=on?'♫ 音效 开':'♫ 音效 关';this.classList.toggle('muted',!on)};
+document.getElementById('sfxBtn').onclick=function(){AUDIO.toggleSfx();syncSfxButtons();savePref()};
 document.getElementById('resetBtn').onclick=function(){newGame()};
 document.getElementById('hudFixed').addEventListener('click',function(e){
   if(!e.target||!e.target.closest)return;
@@ -2924,7 +3786,21 @@ document.getElementById('hudFixed').addEventListener('click',function(e){
 /* 首次任意交互解锁环境音；后续场景切换只调音量，不再反复触发 play() */
 function unlockAudio(){AUDIO.unlock();['pointerdown','keydown','touchstart'].forEach(function(ev){document.removeEventListener(ev,unlockAudio)})}
 ['pointerdown','keydown','touchstart'].forEach(function(ev){document.addEventListener(ev,unlockAudio)});
-newGame();
+/* v2.15：二级菜单页的 Esc = 回到标题 */
+document.addEventListener('keydown',function(e){
+  if(!e||e.key!=='Escape')return;
+  var n=S&&S.node;
+  if(n==='records'||n==='achieve'||n==='settings')go('title');
+});
+/* v2.15 启动入口：
+     ① 旧键一次性迁移（bz.records.v1 / bz.achieve.v1 → bz: 命名空间）
+     ② 偏好读回并 apply
+     ③ <title> 与 APP_VERSION 对齐
+     ④ newGame('title') —— 落点从「职业选择」改为「标题页」 */
+try{migrate()}catch(e){}
+try{applyPref()}catch(e){}
+try{document.title='零度以下 · BELOW ZERO · v'+APP_VERSION}catch(e){}
+newGame('title');
 </script>
 </body>
 </html>
