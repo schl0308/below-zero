@@ -956,7 +956,18 @@ function esc(s){
 
 /* ---------- 工具 ---------- */
 function hash(s){var h=5381;for(var i=0;i<s.length;i++)h=((h<<5)+h+s.charCodeAt(i))|0;return(h>>>0)}
-function roll(id){return hash(id+'|'+S.saveSeed)%100}
+/* D-8 修复：hash 是 djb2 线性递推（h=33h+c），种子串拼在末尾 → 种子贡献与前缀无关
+   → 同一 saveSeed 下任意两个 id 的 hash 相差一个与种子无关的常数 → 两次判定共用同一随机性。
+   修复：对 hash 结果加 avalanche 终结器（splitmix32 finalizer），破坏该线性关系。
+   约束：① 同一 id + 同一 saveSeed 必须仍得同一结果（读档不能刷 outcome）；
+         ② 绝不改动任何概率常量（RAID_ROAD=30 / RAID_BED=20 / RAID_BED_FENCE=8 全部保持）。 */
+function mix32(h){
+  h=Math.imul(h^(h>>>16),0x21f0aaad);
+  h=Math.imul(h^(h>>>15),0x735a2d97);
+  h=(h^(h>>>15))>>>0;
+  return h;
+}
+function roll(id){return mix32(hash(id+'|'+S.saveSeed))%100}
 function clamp(v,a,b){return Math.max(a,Math.min(b,v))}
 function clockStr(h){var hh=Math.floor(h),mm=Math.round((h-hh)*60);if(mm===60){hh++;mm=0}return String(hh).padStart(2,'0')+':'+String(mm).padStart(2,'0')}
 
@@ -3031,7 +3042,11 @@ NODES.field=function(){
   /* v2.16 返工（用户拍板）：玩家可见文本里不出现百分数 →
      这里只保留内部数值 roadCh，显示一律走 roadMood() 的四档氛围暗示。
      标题也从「外面 · 遇袭」（概率语义）改成「外面 · 动静」，与床页「夜里 · 动静」同一体系。 */
-  var roadCh=raidChanceRoad();
+  /* D-7：显示用的路上涨跌按「本页最长动作做完之后」算，不是此刻的火把状态。
+     「去别处」不触发夜袭，不计入；回家(backHours) 与留在此地的短动作(STAY) 才算。 */
+  var maxFieldHours=backHours(loc);
+  if(STAY[loc])maxFieldHours=Math.max(maxFieldHours,STAY[loc].verb.indexOf('砍')>=0?chopHours():STAY[loc].hours);
+  var roadCh=roadChanceByDuration(maxFieldHours);
   var raidOut=(S.hour>=DUSK_HOUR)?('<div class="risk"><div class="lbl">外面 · 动静</div><div class="txt">'+
     '天黑了，还有东西在外面走。'+roadMood(roadCh)+
     (S.flags.roadRaid[S.day]?'今天已经在路上撞过一次，今晚不会再有。':'')+'</div></div>'):'';
@@ -3561,6 +3576,21 @@ function raidChanceBed(hours){
 }
 function raidChanceRoad(){
   return Math.max(0,RAID_ROAD-(torchLit()?TORCH_RAID_CUT:0));
+}
+/* D-7：路上涨跌的【显示】必须与「动作做完时」的真实判定同源。
+   缺陷：探索页渲染时读的是此刻的火把状态（torchLit()），而夜袭判定发生在动作做完之后
+        （returnHome 的 done 回调 / endExplore → maybeNightRaid），advance() 会把火把烧短；
+        火把只烧 60 分钟、野外动作 50~90 分钟 → 显示的档位比实际更安全，
+        违反 GDD 契约第 23 条「显示的档位不得比实际更安全」。
+   修法（用户拍板）：按【本页最长动作时长】推算火把到那时还亮不亮；
+        而不是「一律按最坏情况（火把已灭）显示」——那会抹掉火把的威慑价值。
+   ⚠ 不要复用已删除的 torchLitAfter 这个名字（v2.16 死代码，导出清单预检会盯）。 */
+function torchLeftAfterHours(hours){
+  if(!(S.torch&&S.torch.lit))return 0;
+  return Math.max(0,S.torch.left-hours*60);
+}
+function roadChanceByDuration(maxHours){
+  return Math.max(0,RAID_ROAD-(torchLeftAfterHours(maxHours)>0?TORCH_RAID_CUT:0));
 }
 /* 床上夜袭判定。raidDay = 这一夜归属的那天（推进前缓存，跨日陷阱）；
    landDay = 醒来落在哪天。命中才进战斗。 */
